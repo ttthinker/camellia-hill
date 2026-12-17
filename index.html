@@ -1269,7 +1269,7 @@ ROAAAAAAR6FOvBSX1k5I2Hom6RUu+wZxYxNmmkkxIa9pIAwOkv420jG8rve6A3kw76z484BjTLKOC12S
   <p id="backup-preview" role="status"></p>
   <div class="dialog-actions"><button class="outline" data-close>關閉</button><button id="backup-restore" class="primary" hidden>確認合併</button></div>
 </dialog>
-<dialog id="import-dialog"><form id="import-form"><h2>匯入本地書籍</h2><p>支援 TXT 與純文字 Markdown，可一次選擇多本。</p><label>作者（選填，套用至本次匯入的書籍）<input id="import-author" maxlength="160" placeholder="可留空"></label><label>分類<select id="destination"></select></label><label>本地檔案<input required id="files" type="file" accept=".txt,.md,text/plain,text/markdown" multiple></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit">匯入</button></div><p id="import-status" role="status"></p></form></dialog>
+<dialog id="import-dialog"><form id="import-form"><h2>匯入本地書籍</h2><p>可一次匯入 EPUB、TXT 和 Markdown。EPUB 只擷取章節與文字，不保留圖片及原版面，不支援 DRM 加密書。</p><label>作者（留空自動讀取 EPUB 署名，填寫則套用至全部）<input id="import-author" maxlength="160" placeholder="可留空"></label><label>分類<select id="destination"></select></label><label>本地檔案<input required id="files" type="file" accept=".epub,application/epub+zip,.txt,.md,text/plain,text/markdown" multiple></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit">匯入</button></div><p id="import-status" role="status"></p></form></dialog>
 <dialog id="category-dialog"><form id="category-form"><h2>新增分類</h2><label>分類名稱<input id="category-name" required maxlength="32" placeholder="例如：旅行筆記"></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit">新增</button></div><p id="category-status" role="status"></p></form></dialog>
 <style>
 .book-fields label>span{display:flex;align-items:center;gap:10px}
@@ -2270,6 +2270,7 @@ function showCategory(category) {
   window.scrollTo(0,0);
 }
 function openImport() {
+  $('import-dialog').importJob=null;
   $('import-form').reset();
   $('import-status').textContent = '';
   $('destination').replaceChildren(...categories.map(name => new Option(name, name)));
@@ -2284,6 +2285,136 @@ async function decode(file) {
   try { return new TextDecoder('utf-8', {fatal:true}).decode(bytes); }
   catch { return new TextDecoder('gb18030', {fatal:true}).decode(bytes); }
 }
+// Read only EPUB package documents and text chapters. Never mount book markup.
+class EpubError extends Error {}
+function epubPath(base,href){
+  if(!href||/^(?:[a-z][\w+.-]*:|\/\/)/i.test(href))throw new EpubError('無效的書內路徑');
+  const path=decodeURIComponent(href.split(/[?#]/)[0]);
+  const parts=path.startsWith('/')?[]:base.split('/').slice(0,-1);
+  for(const part of path.split('/')){
+    if(!part||part==='.')continue;
+    if(part==='..'){if(!parts.length)throw new EpubError('無效的書內路徑');parts.pop();}
+    else parts.push(part);
+  }
+  return parts.join('/');
+}
+async function epubZip(file){
+  const bad=()=>{throw new EpubError('EPUB 不完整或格式不支援');};
+  const read=async(at,n)=>{
+    if(at<0||at+n>file.size)bad();
+    return new DataView(await file.slice(at,at+n).arrayBuffer());
+  };
+  const len=Math.min(65557,file.size),tail=await read(file.size-len,len);
+  let i=len-22;
+  while(i>=0&&(tail.getUint32(i,true)!==0x06054b50||i+22+tail.getUint16(i+20,true)!==len))i--;
+  if(i<0)bad();
+  const count=tail.getUint16(i+10,true),size=tail.getUint32(i+12,true);
+  if(count>30000||size>12*1024*1024)bad();
+  const dir=await read(tail.getUint32(i+16,true),size),entries=new Map(),decoder=new TextDecoder();
+  let p=0,budget=64*1024*1024;
+  for(let j=0;j<count;j++){
+    if(p+46>size||dir.getUint32(p,true)!==0x02014b50)bad();
+    const n=dir.getUint16(p+28,true);
+    const name=decoder.decode(new Uint8Array(dir.buffer,p+46,n)).replace(/^(\.\/)+/,'');
+    entries.set(name,p);
+    p+=46+n+dir.getUint16(p+30,true)+dir.getUint16(p+32,true);
+  }
+  return async name=>{
+    const at=entries.get(name);
+    if(at===undefined)throw new EpubError('找不到必要的書籍檔案');
+    const flags=dir.getUint16(at+8,true),method=dir.getUint16(at+10,true);
+    if(flags&1)throw new EpubError('不支援加密 EPUB');
+    const compressed=dir.getUint32(at+20,true),length=dir.getUint32(at+24,true);
+    if(length>16*1024*1024||compressed>24*1024*1024||(budget-=length)<0)throw new EpubError('章節或解壓後的文字檔過大');
+    const offset=dir.getUint32(at+42,true),local=await read(offset,30);
+    if(local.getUint32(0,true)!==0x04034b50)bad();
+    const start=offset+30+local.getUint16(26,true)+local.getUint16(28,true);
+    if(start+compressed>file.size)bad();
+    let stream=file.slice(start,start+compressed).stream();
+    if(method===8){
+      try{stream=stream.pipeThrough(new DecompressionStream('deflate-raw'));}
+      catch{throw new EpubError('請使用新版瀏覽器解壓 EPUB');}
+    }else if(method!==0)bad();
+    const reader=stream.getReader(),out=new Uint8Array(length);
+    let cursor=0;
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      if(cursor+value.length>length){await reader.cancel();bad();}
+      out.set(value,cursor);cursor+=value.length;
+    }
+    if(cursor!==length)bad();
+    const encoding=out[0]===255||out[1]===0?'utf-16le':out[0]===254||out[0]===0?'utf-16be':'utf-8';
+    let source=new TextDecoder(encoding,{fatal:true}).decode(out);
+    if(/<!ENTITY\s/i.test(source))throw new EpubError('不支援自訂 XML 實體');
+    source=source.replace(/<!DOCTYPE[^>]*>/ig,'').replace(/&([A-Za-z][A-Za-z0-9]+);/g,(all,key)=>{
+      if(['lt','gt','amp','quot','apos'].includes(key))return all;
+      const decoded={nbsp:' ',emsp:'　',ensp:' ',hellip:'…',mdash:'—',ndash:'–',ldquo:'“',rdquo:'”',lsquo:'‘',rsquo:'’',copy:'©'}[key];
+      return typeof decoded==='string'?decoded:'&amp;'+key+';';
+    });
+    const doc=new DOMParser().parseFromString(source,'application/xml');
+    if(doc.getElementsByTagName('parsererror').length)throw new EpubError('書內 XML 無法解析，請確認檔案完整且未加密');
+    return doc;
+  };
+}
+const epubTags=(node,name)=>Array.from(node.getElementsByTagNameNS('*',name));
+function epubChapter(doc){
+  const body=epubTags(doc,'body')[0];
+  if(!body)return '';
+  const lines=[];
+  let line='';
+  function flush(){
+    if(line.trim())lines.push(line.trim());
+    line='';
+  }
+  function visit(node,depth){
+    if(depth>160)throw new EpubError('章節結構過深');
+    if(node.nodeType===3||node.nodeType===4){line+=node.nodeValue.replace(/[\t\r\n ]+/g,' ');return;}
+    if(node.nodeType!==1)return;
+    const tag=node.localName.toLowerCase();
+    if(/^(script|style|noscript|nav|iframe|object|svg|audio|video|rt|rp|template)$/.test(tag)||node.hasAttribute('hidden')||node.getAttribute('aria-hidden')==='true')return;
+    const heading=/^h[1-6]$/.test(tag);
+    const block=heading||/^(p|div|section|article|aside|blockquote|pre|li|tr|br|hr|header|footer|dt|dd|figcaption)$/.test(tag);
+    if(block)flush();
+    if(heading)line='# ';
+    for(let child=node.firstChild;child;child=child.nextSibling)visit(child,depth+1);
+    if(block){if(heading&&line.trim()==='#')line='';flush();}
+    if(tag==='td'||tag==='th')line+=' ';
+  }
+  visit(body,0);flush();
+  return lines.join('\n');
+}
+async function importEpub(file){
+  const read=await epubZip(file);
+  const container=await read('META-INF/container.xml');
+  const root=epubTags(container,'rootfile')[0]?.getAttribute('full-path');
+  const path=epubPath('',root),opf=await read(path);
+  const metadata=epubTags(opf,'metadata')[0]||opf;
+  const names=tag=>epubTags(metadata,tag).map(el=>el.textContent.trim()).filter(Boolean);
+  const title=names('title')[0]||'',author=[...new Set(names('creator'))].join('、');
+  const items=new Map(epubTags(opf,'item').map(item=>[item.getAttribute('id'),item]));
+  const chapters=[];
+  const spine=epubTags(opf,'itemref');
+  if(spine.length>5000)throw new EpubError('章節數過多');
+  for(const ref of spine){
+    if(ref.getAttribute('linear')==='no')continue;
+    const item=items.get(ref.getAttribute('idref'));
+    if(!item)throw new EpubError('缺少章節索引');
+    if(/\bnav\b/.test(item.getAttribute('properties')||'')||!/(xhtml|html)/i.test(item.getAttribute('media-type')))continue;
+    const chapter=await read(epubPath(path,item.getAttribute('href')));
+    const header=epubTags(chapter,'header')[0];
+    if(header&&header.getAttribute('style')==='margin-block-end:1.5em'&&epubTags(header,'h1')[0]?.textContent===title&&header.textContent===title+author){
+      header.parentNode.removeChild(header);
+    }
+    let text=epubChapter(chapter);
+    if(!text)continue;
+    const label=epubTags(chapter,'title')[0]?.textContent.trim();
+    if(!/^# /m.test(text)&&label&&label!==title&&spine.length>1)text='# '+label+'\n'+text;
+    chapters.push(text);
+  }
+  if(!chapters.length)throw new EpubError('找不到可編輯的正文，純圖片書無法匯入');
+  return {title,author,content:chapters.join('\n')};
+}
 $('import-form').onsubmit = async event => {
   event.preventDefault();
   const submit = event.currentTarget.querySelector('[type=submit]');
@@ -2292,17 +2423,26 @@ $('import-form').onsubmit = async event => {
   const destination = $('destination').value;
   const additions = [];
   const rejected = [];
-  for (const file of $('files').files) {
+  const files=Array.from($('files').files),author=$('import-author').value.trim();
+  const dialog=$('import-dialog');
+  const job=Symbol();
+  dialog.importJob=job;
+  for (const [i,file] of files.entries()) {
+    if(!dialog.open||dialog.importJob!==job){submit.disabled=false;return;}
+    $('import-status').textContent='正在讀取 '+(i+1)+' / '+files.length+' · '+file.name;
     try {
-      if (!/\.(txt|md)$/i.test(file.name)) throw new Error('格式');
-      const content = (await decode(file)).trim();
-      if (!content || content.includes('\u0000')) throw new Error('文字');
-      additions.push({id:crypto.randomUUID(), category:destination, author:$('import-author').value.trim(), layout:{...defaultLayout}, title:traditional(file.name.replace(/\.(txt|md)$/i,'')), content});
-    } catch { rejected.push(file.name); }
+      const isEpub=/\.epub$/i.test(file.name)||file.type==='application/epub+zip';
+      if(!isEpub&&!/\.(txt|md)$/i.test(file.name))throw new EpubError('格式不支援');
+      const record=isEpub?await importEpub(file):{content:(await decode(file)).trim()};
+      if(!record.content.trim()||record.content.includes('\u0000'))throw new EpubError('沒有可讀取的文字');
+      additions.push({id:crypto.randomUUID(),category:destination,author:author||record.author||'',layout:{...defaultLayout},
+        title:record.title||traditional(file.name.replace(/\.(epub|txt|md)$/i,'')),content:record.content});
+    } catch(err){rejected.push(file.name+'（'+(err instanceof EpubError?err.message:'請檢查檔案格式或加密狀態')+'）');}
   }
+  if(!dialog.open||dialog.importJob!==job){submit.disabled=false;return;}
   try {
     if (!additions.length) {
-      $('import-status').textContent = '沒有可讀取的文字檔案：' + rejected.join('、');
+      $('import-status').textContent = '未能匯入：' + rejected.join('、');
       return;
     }
     await storeBooks(additions);
