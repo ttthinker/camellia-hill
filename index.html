@@ -1303,21 +1303,43 @@ ROAAAAAAR6FOvBSX1k5I2Hom6RUu+wZxYxNmmkkxIa9pIAwOkv420jG8rve6A3kw76z484BjTLKOC12S
   <div id="bin-list"></div><p id="bin-status" role="status"></p>
   <div class="dialog-actions"><button class="outline danger" id="empty-bin">清空回收站</button><button class="primary" data-close>關閉</button></div>
 </dialog>
-<dialog id="studio" aria-labelledby="studio-title">
+<style>
+#proof,#page{position:relative;overflow:clip;direction:ltr}
+#desk{grid-template-columns:minmax(340px,38%) minmax(0,1fr)}
+#options{overflow-x:hidden}
+#options .sheet-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+#options .sheet-tools button{padding:6px 10px}
+#options #sheet-no{width:65px;text-align:center;margin:0;padding:6px}
+#options #local-face{width:auto;margin:0;padding:6px}
+#options #manuscript{display:block;resize:vertical;height:clamp(185px,41dvh,520px);font-size:17px;overflow-wrap:anywhere}
+#options #font-note{margin:5px 0 9px;font-size:13px;color:var(--green)}
+#options details{border-top:1px solid var(--line);margin:12px 0;padding-top:12px}
+#options summary{cursor:pointer;margin-bottom:12px;font-weight:bold}
+@media(max-width:740px){#desk{grid-template-columns:minmax(0,1fr);grid-template-rows:32% minmax(0,1fr)}#options{padding-right:2px}#options #manuscript{height:23dvh}}
+</style>
+<dialog id="studio"  aria-labelledby="studio-title">
   <div class="tools"><h2 id="studio-title">編輯與排版</h2><button id="discard" class="outline">取消</button><button id="commit" class="primary">儲存本書</button></div>
   <div id="desk"><section id="options">
+    <div class="sheet-tools"><button id="sheet-prev" class="outline">上一頁</button>
+    <input type="number" id="sheet-no" min="1" aria-label="跳至頁碼"><span id="sheet-count"></span>
+    <button id="sheet-next" class="outline">下一頁</button></div>
+    <div class="sheet-tools"><select id="local-face" aria-label="選取文字的字體"><option>楷體</option><option>宋體</option><option>游明朝</option><option>黑體</option><option value="">跟隨全書</option></select>
+    <button id="apply-font" class="primary">套用至選字</button></div>
+    <div id="font-note" role="status"></div>
+    <textarea id="manuscript" aria-label="本頁正文" spellcheck="false"></textarea>
+    <div class="tools"><button id="chapter" class="outline">標記本行為章節</button><button id="repage" class="outline">重新分頁</button></div>
+    <details><summary>全書排版與書籍資料</summary>
     <div class="book-fields">
     <label>書名<span><input id="ename" maxlength="200" placeholder="未命名書籍"><button type="button" class="quiet" data-erase="ename">清空書名</button></span></label>
     <label>作者<span><input id="eauthor" maxlength="160" placeholder="可留空"><button type="button" class="quiet" data-erase="eauthor">清空作者</button></span></label>
   </div>
-    <div class="tools"><label>字體<select id="face"><option>宋體</option><option>游明朝</option><option>楷體</option><option>黑體</option></select></label>
+    <div class="tools"><label>全書字體<select id="face"><option>宋體</option><option>游明朝</option><option>楷體</option><option>黑體</option></select></label>
     <label>紙張<select id="paper"><option>暖白</option><option>米黃</option><option>純白</option><option>夜間</option></select></label>
     <label>方向<select id="flow"><option>直排</option><option>橫排</option></select></label></div>
     <div id="ranges"></div>
     <label class="tick"><input id="as-default" type="checkbox">也用作新匯入書籍的預設排版</label>
-    <label>正文 · 行首加 # 和空格可標記章節<textarea id="manuscript" spellcheck="false"></textarea></label>
-    <div class="tools"><button id="chapter" class="outline">標記本行為章節</button><button id="revert" class="quiet">還原原文</button></div>
-    <p>已匯入的原文會保留。匯出使用目前預覽，未儲存的修改不會寫入書庫。</p>
+    <button id="revert" class="quiet">還原全書原文</button></details>
+    <p>編輯時保留分頁，儲存時依版面重新分頁。匯出包含全書修改。</p>
     <div id="exports" class="tools"></div>
     <p id="edit-note" role="status"></p>
   </section><article id="proof" tabindex="0" aria-label="排版預覽"><div id="draft"></div></article></div>
@@ -1451,28 +1473,84 @@ function layoutOf(v={}) {
 let defaultLayout=layoutOf(setting('hill-layout',{size})), look=defaultLayout;
 const isVertical=style=>style.flow==='直排';
 const headingLine=/^#{1,3}\s+(.+)/;
-function linesOf(text) {
-  return text.split(/\r?\n/).map(line=>{
-    const match=line.trim().match(headingLine);
-    return [match?'h2':'p',match?match[1]:line||'　'];
-  });
-}
 function typeStyle(s) {
   return 'writing-mode:'+(isVertical(s)?'vertical-rl':'horizontal-tb')+';direction:ltr;text-orientation:mixed;font:'+s.size+'px/'+s.leading+' '+faces[s.face]+';letter-spacing:'+s.tracking+'em;color:'+(s.paper==='夜間'?'#ece8db':'#29332e')+';background:'+papers[s.paper]+';white-space:pre-wrap;overflow-wrap:anywhere;padding:'+s.top+'px '+s.right+'px '+s.bottom+'px '+s.left+'px;';
 }
-function paint(box,body,s,text) {
-  box.style.direction=isVertical(s)?'rtl':'ltr';
-  box.style.background=papers[s.paper];
-  body.style.cssText=typeStyle(s)+(isVertical(s)?'height:100%;width:max-content;min-width:100%':'height:auto;width:100%;min-height:100%');
-  if(text===undefined)return;
-  const frag=document.createDocumentFragment();
-  for(const [tag,line] of linesOf(text)){
-    const el=document.createElement(tag);
-    el.textContent=line;
-    el.style.cssText=tag==='p'?'margin:0;margin-block-end:'+s.gap+'em;text-indent:'+s.indent+'em':'margin:0 0.5em;font-size:1.25em';
-    frag.append(el);
+function paginate(text,s){
+  const vertical=isVertical(s),w=page.clientWidth-s.left-s.right,h=page.clientHeight-s.top-s.bottom;
+  const measure=Math.max(1,Math.floor((vertical?h:w)/(s.size*(1+s.tracking))));
+  const room=Math.max(1,Math.floor((vertical?w:h)/(s.size*s.leading)));
+  const starts=[0];
+  let used=0,at=0;
+  for(const line of text.split('\n')){
+    const heading=headingLine.test(line.trim());
+    const step=heading?1.25:1,limit=Math.max(1,Math.floor(measure/step));
+    let x=heading?2:s.indent;
+    function reserve(space){
+      if(used && used+space>room && starts.at(-1)<at){starts.push(at);used=0;}
+      used+=space;
+    }
+    reserve(step+(heading?0.6:0));
+    for(const c of line){
+      const units=/[\u0300-\u036f\ufe00-\ufe0f\u200d]/u.test(c)?0:/[ -~]/.test(c) ? 0.62 : 1;
+      if(units && x+units>limit && x && at>starts.at(-1) && text[at-1]!=='\u200d' && !/[，。！？；、：）」』】]/.test(c)){
+        reserve(step);x=0;
+      }
+      x+=units;at+=c.length;
+    }
+    used+=s.gap/s.leading;
+    if(at<text.length)at++;
+    if(at===text.length)break;
   }
+  return starts;
+}
+function locate(starts,pos){
+  let i=starts.length-1;
+  while(i>0&&starts[i]>pos)i--;
+  return i;
+}
+function eachLine(text,start,end,emit){
+  let i=start;
+  while(i<end){
+    let n=text.indexOf('\n',i);
+    if(n<0||n>end)n=end;
+    const line=text.slice(i,n),continued=i>0&&text[i-1]!=='\n';
+    const match=!continued&&line.trim().match(headingLine);
+    emit(match?'h2':'p',match?match[1]:line,match?i+line.lastIndexOf(match[1]):i,continued);
+    i=n+1;
+  }
+}
+function pieces(line,pos,runs=[],put){
+  let cursor=0;
+  for(const [a,b,f] of runs){
+    if(b<=pos)continue;
+    if(a>=pos+line.length)break;
+    if(a>pos+cursor)put(line.slice(cursor,a-pos));
+    put(line.slice(Math.max(0,a-pos),b-pos),f);
+    cursor=b-pos;
+  }
+  if(cursor<line.length)put(line.slice(cursor));
+  if(!line)put('　');
+}
+function paint(box,body,s,text,start,end,runs){
+  const w=page.clientWidth,h=page.clientHeight,v=isVertical(s);
+  box.style.background=papers[s.paper];
+  body.style.cssText=typeStyle(s)+'position:absolute;left:0;top:0;transform-origin:0 0;'+(v?'height:'+h+'px;width:max-content;min-width:'+w+'px':'width:'+w+'px;height:max-content;min-height:'+h+'px');
+  const frag=document.createDocumentFragment();
+  eachLine(text,start,end,(tag,line,pos,continued)=>{
+    const el=document.createElement(tag);
+    el.style.cssText=tag==='p'?'margin:0;margin-block-end:'+s.gap+'em;text-indent:'+(continued?0:s.indent)+'em':'margin:0 0.5em;font-size:1.25em';
+    pieces(line,pos,runs,(part,face)=>{
+      if(!face)return el.append(part);
+      const span=document.createElement('span');
+      span.style.fontFamily=faces[face];span.textContent=part;el.append(span);
+    });
+    frag.append(el);
+  });
   body.replaceChildren(frag);
+  const bw=Math.max(w,body.offsetWidth||0),bh=Math.max(h,body.offsetHeight||0);
+  const scale=Math.min(1,box.clientWidth/bw,box.clientHeight/bh);
+  body.style.transform='translate('+((box.clientWidth-bw*scale)/2)+'px,'+((box.clientHeight-bh*scale)/2)+'px) scale('+scale+')';
 }
 function displayText(book){return book.edited ?? (book.traditional ? book.content : traditional(book.content));}
 const studio=$('studio'), manuscript=$('manuscript');
@@ -1527,47 +1605,116 @@ function editInfo(book){
   };
   panel.showModal();
 }
+let draftText,fonts,cuts,sheet;
+function replaceRuns(a,b,len,face){
+  const shift=len-(b-a),next=[];
+  function add(l,r,f){
+    if(l>=r||!f)return;
+    const last=next.at(-1);
+    if(last&&last[1]===l&&last[2]===f)last[1]=r;
+    else next.push([l,r,f]);
+  }
+  for(const [l,r,f] of fonts)add(l,Math.min(a,r),f);
+  add(a,a+len,face);
+  for(const [l,r,f] of fonts)add(Math.max(l,b)+shift,r+shift,f);
+  fonts=next;
+}
+let pendingRange;
+manuscript.onbeforeinput=()=>{pendingRange=[manuscript.selectionStart,manuscript.selectionEnd];};
+function syncSheet(){
+  const selection=pendingRange;pendingRange=null;
+  const start=cuts[sheet],end=cuts[sheet+1]??draftText.length;
+  const old=draftText.slice(start,end),val=manuscript.value;
+  if(old===val)return;
+  let i=0,j=0;
+  const limit=Math.min(old.length,val.length);
+  while(i<limit&&old[i]===val[i])i++;
+  while(j<limit-i&&old[old.length-j-1]===val[val.length-j-1])j++;
+  if(selection){
+    const [l,r]=selection,tail=old.length-r;
+    if(l<=i&&l+tail<=val.length&&old.slice(r)===val.slice(val.length-tail)){
+      i=l;j=tail;
+    }
+  }
+  const a=start+i,b=end-j;
+  replaceRuns(a,b,val.length-i-j,fonts.find(([l,r])=>l<=a&&r>=b&&(a!==b||a>l))?.[2]);
+  draftText=draftText.slice(0,start)+val+draftText.slice(end);
+  for(let k=sheet+1;k<cuts.length;k++)cuts[k]+=val.length-old.length;
+}
 function draftBook(){
-  const edited=manuscript.value;
-  if(!edited.trim())throw Error('請填寫正文。');
-  return {...currentBook,...metadata('ename','eauthor'),edited,layout:readStyle()};
+  syncSheet();
+  if(!draftText.trim())throw Error('請填寫正文。');
+  return {...currentBook,...metadata('ename','eauthor'),edited:draftText,runs:fonts,layout:readStyle()};
 }
 function refreshDraft(){
   clearTimeout(previewTimer);
-  const box=$('proof'),s=readStyle(),v=isVertical(s);
-  const span=()=>v?box.scrollWidth-box.clientWidth:box.scrollHeight-box.clientHeight;
-  const at=Math.abs(v?box.scrollLeft:box.scrollTop)/Math.max(1,span());
-  paint(box,$('draft'),s,manuscript.value);
-  if(v)box.scrollLeft=-at*span();else box.scrollTop=at*span();
+  paint($('proof'),$('draft'),readStyle(),draftText,cuts[sheet],cuts[sheet+1]??draftText.length,fonts);
 }
-function draftKey(){return JSON.stringify([$('ename').value,$('eauthor').value,manuscript.value,readStyle(),$('as-default').checked]);}
+function loadSheet(n){
+  sheet=Math.min(cuts.length-1,Math.max(0,n));
+  pendingRange=null;
+  manuscript.value=draftText.slice(cuts[sheet],cuts[sheet+1]);
+  manuscript.scrollTop=0;
+  $('sheet-no').value=sheet+1;$('sheet-no').max=cuts.length;
+  $('sheet-count').textContent=' / '+cuts.length+' 頁';
+  $('sheet-prev').disabled=!sheet;$('sheet-next').disabled=sheet===cuts.length-1;
+  $('options').scrollTop=0;
+  $('font-note').textContent='選取本頁文字後，可單獨設定字體。';
+  refreshDraft();
+}
+function goSheet(n){syncSheet();loadSheet(n);}
+$('sheet-prev').onclick=()=>goSheet(sheet-1);
+$('sheet-next').onclick=()=>goSheet(sheet+1);
+$('sheet-no').onchange=e=>goSheet((parseInt(e.target.value,10)||1)-1);
+studio.onkeydown=e=>{
+  if(e.isComposing)return;
+  if(e.key==='Enter'&&e.target===$('sheet-no')){e.preventDefault();e.target.blur();}
+  if(e.key==='PageUp'||e.key==='PageDown'){
+    e.preventDefault();goSheet(sheet+(e.key==='PageUp'?-1:1));
+  }
+};
+$('apply-font').onclick=()=>{
+  syncSheet();
+  const a=manuscript.selectionStart,b=manuscript.selectionEnd;
+  if(a===b){$('font-note').textContent='請先在本頁正文中選取文字。';return;}
+  const f=$('local-face').value;
+  replaceRuns(cuts[sheet]+a,cuts[sheet]+b,b-a,f);
+  $('font-note').textContent='已套用'+(f||'全書字體')+'，可在預覽中查看。';
+  manuscript.focus();refreshDraft();
+};
+function draftKey(){return JSON.stringify([$('ename').value,$('eauthor').value,draftText,fonts,readStyle(),$('as-default').checked]);}
 $('edit').onclick=()=>{
   remember();
   $('ename').value=currentBook.title;
   $('eauthor').value=currentBook.author||'';
-  manuscript.value=displayText(currentBook);
+  draftText=readerText;fonts=(currentBook.runs||[]).map(r=>r.slice());
+  cuts=readerCuts.slice();
   for(const key of ['face','paper','flow'])$(key).value=look[key];
   for(const key of Object.keys(scales))$('range-'+key).value=look[key];
   $('as-default').checked=false;
   $('edit-note').textContent='';
   beforeDraft=draftKey();
   studio.showModal();
-  $('options').scrollTop=0;
-  refreshDraft();
-  $('proof').scrollTo(0,0);
+  loadSheet(readerIndex);
 };
 studio.oninput=e=>{
-  if(e.target===$('ename')||e.target===$('eauthor')||e.target===$('as-default'))return;
+  if(e.target===manuscript)syncSheet();
+  else if(!['paper','flow','face'].includes(e.target.id)&&!e.target.id.startsWith('range-'))return;
   clearTimeout(previewTimer);
-  previewTimer=setTimeout(refreshDraft,e.target===manuscript?200:40);
+  previewTimer=setTimeout(refreshDraft,90);
+};
+$('repage').onclick=()=>{
+  syncSheet();const pos=cuts[sheet];
+  cuts=paginate(draftText,readStyle());loadSheet(locate(cuts,pos));
 };
 $('chapter').onclick=()=>{
   const start=manuscript.selectionStart===0?0:manuscript.value.lastIndexOf('\n',manuscript.selectionStart-1)+1;
   if(!/^#{1,3}\s/.test(manuscript.value.slice(start)))manuscript.setRangeText('# ',start,start,'end');
-  manuscript.focus();refreshDraft();
+  if(start===0&&cuts[sheet]&&draftText[cuts[sheet]-1]!=='\n')manuscript.setRangeText('\n',0,0,'end');
+  syncSheet();manuscript.focus();refreshDraft();
 };
 $('revert').onclick=()=>{
-  if(confirm('將正文換回匯入時的原文？按「儲存本書」後才會生效。')){manuscript.value=currentBook.content;refreshDraft();}
+  if(confirm('還原全書原文並清除局部字體？按「儲存本書」後才會生效。')){draftText=currentBook.content.replace(/\r\n?/g,'\n');fonts=[];cuts=paginate(draftText,readStyle());loadSheet(0);}
 };
 $('discard').onclick=()=>{if(!$('commit').disabled && (draftKey()===beforeDraft||confirm('放棄尚未儲存的修改？')))studio.close();};
 studio.oncancel=e=>{e.preventDefault();$('discard').click();};
@@ -1578,7 +1725,7 @@ $('commit').onclick=async()=>{
     await storeBooks([book]);
     Object.assign(currentBook,book);
     if(makeDefault){defaultLayout=book.layout;save('hill-layout',defaultLayout);}
-    studio.close();openBook(currentBook);queueBackup();
+    studio.close();openBook(currentBook,cuts[sheet]);remember();queueBackup();
   }catch(err){$('edit-note').textContent='無法儲存。'+err.message;$('edit-note').scrollIntoView();}
   finally{$('commit').disabled=false;}
 };
@@ -1587,10 +1734,14 @@ function xml(s){
 }
 function publication(b){
   const nav=[],s=b.layout;
-  const body=linesOf(b.edited).map(([tag,text],i)=>{
+  let body='',i=0;
+  eachLine(b.edited,0,b.edited.length,(tag,text,pos)=>{
     if(tag==='h2')nav.push('<li><a href="book.xhtml#s'+i+'">'+xml(text)+'</a></li>');
-    return '<'+tag+(tag==='h2'?' id="s'+i+'"':'')+'>'+xml(text)+'</'+tag+'>';
-  }).join('');
+    body+='<'+tag+(tag==='h2'?' id="s'+i+'"':'')+'>';
+    pieces(text,pos,b.runs,(part,f)=>{body+=f?'<span style="font-family:'+xml(faces[f])+'">'+xml(part)+'</span>':xml(part);});
+    body+='</'+tag+'>';
+    i++;
+  });
   const css='html{writing-mode:'+(isVertical(s)?'vertical-rl':'horizontal-tb')+'}body{margin:0;'+typeStyle(s)+'}p{margin:0;margin-block-end:'+s.gap+'em;text-indent:'+s.indent+'em}h2{font-size:1.25em;break-after:avoid}@media print{body{color:black;background:white}}';
   const head='<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-Hant" lang="zh-Hant"><head><meta charset="utf-8"/><title>'+xml(titleOf(b))+'</title><style>'+css+'</style></head>';
   return {html:'<!DOCTYPE html>'+head+'<body><header style="margin-block-end:1.5em"><h1 style="font-size:1.5em;margin:0">'+xml(titleOf(b))+'</h1>'+(b.author?'<div>'+xml(b.author)+'</div>':'')+'</header>'+body+'</body></html>',nav:nav.join('')||'<li><a href="book.xhtml">'+xml(titleOf(b))+'</a></li>'};
@@ -1728,14 +1879,23 @@ function readArchive(data) {
   const validText = s => typeof s === 'string' && s.trim().length > 0;
   if (!['camellia-hill-v1','camellia-hill-v2'].includes(data.format) || !Array.isArray(data.books) || !Array.isArray(data.categories) || !data.categories.every(validText) || !Number.isFinite(Date.parse(data.date)) || !data.progress || typeof data.progress !== 'object') throw Error();
   const seen = new Set();
-  const records = data.books.map(({id,title,author,category,content,layout,edited,deletedAt}) => {
+  const records = data.books.map(({id,title,author,category,content,layout,edited,runs,deletedAt}) => {
     const sample=samples.find(b=>b.id===id);
     if(typeof id!=='string'||(!sample&&!/^[a-f0-9-]{36}$/i.test(id))||seen.has(id)||typeof title!=='string'||(author!==undefined&&typeof author!=='string')||![category,content].every(validText))throw Error();
     seen.add(id);
     const book=sample?{...sample,title,category}:{id,title,category,content};
     if(author!==undefined)book.author=author.trim();
     book.deletedAt=Number.isSafeInteger(deletedAt)&&deletedAt>0?deletedAt:null;
-    if(edited!==undefined){if(!validText(edited))throw Error();book.edited=edited;}
+    if(edited!==undefined){if(!validText(edited))throw Error();book.edited=edited;
+      if(runs!==undefined){
+        let end=0;
+        if(!Array.isArray(runs))throw Error();
+        book.runs=runs.map(([a,b,f])=>{
+          if(!Number.isInteger(a)||!Number.isInteger(b)||a<end||b<=a||b>edited.length||typeof f!=='string'||!Object.hasOwn(faces,f))throw Error();
+          end=b;return [a,b,f];
+        });
+      }
+    }
     if(layout)book.layout=layoutOf(layout);
     return book;
   });
@@ -1778,7 +1938,7 @@ restoreButton.onclick = async () => {
     if($('use-edits').checked){
       for(const b of archive.records){
         const local=existing.get(b.id);
-        if(local)updates.push({...local,title:b.title,author:b.author??local.author,edited:b.edited??local.edited,layout:b.layout??local.layout});
+        if(local)updates.push({...local,title:b.title,author:b.author??local.author,edited:b.edited??local.edited,runs:b.edited===undefined?local.runs:b.runs||[],layout:b.layout??local.layout});
       }
     }
     if(originalShelf){
@@ -2085,24 +2245,14 @@ $('category-form').onsubmit = event => {
 };
 
 const page = $('page');
-const maxOffset = () => Math.max(0,isVertical(look)?page.scrollWidth-page.clientWidth:page.scrollHeight-page.clientHeight);
-const offset = () => Math.max(0,isVertical(look)?-page.scrollLeft:page.scrollTop);
-const ratio = () => maxOffset()?Math.min(1,offset()/maxOffset()):0;
-function moveToOffset(n){
-  if(isVertical(look))page.scrollLeft=-n;else page.scrollTop=n;
-}
-function stepWidth(){
-  const line=look.size*look.leading;
-  const space=isVertical(look)?page.clientWidth-look.left-look.right:page.clientHeight-look.top-look.bottom;
-  return Math.max(line,Math.floor(space/line)*line);
-}
-function updatePosition() {
-  const end = maxOffset();
-  const at = offset();
-  const last = Math.ceil(end / stepWidth());
-  $('prev').disabled = at < 1;
-  $('next').disabled = end - at < 1;
-  $('position').textContent = (end - at < 1 ? last + 1 : Math.floor((at + 1) / stepWidth()) + 1) + ' / ' + (last + 1);
+let readerText='',readerCuts=[0],readerIndex=0;
+const ratio=()=>readerIndex/Math.max(1,readerCuts.length-1);
+function showPage(i){
+  readerIndex=Math.max(0,Math.min(readerCuts.length-1,i));
+  paint(page,$('prose'),look,readerText,readerCuts[readerIndex],readerCuts[readerIndex+1]??readerText.length,currentBook.runs);
+  $('prev').disabled=!readerIndex;
+  $('next').disabled=readerIndex===readerCuts.length-1;
+  $('position').textContent=(readerIndex+1)+' / '+readerCuts.length;
 }
 function remember() {
   if (!currentBook || page.hidden || $('reader').hidden) return;
@@ -2110,7 +2260,7 @@ function remember() {
   save('jj-progress', progress);
   queueBackup(30000);
 }
-function openBook(book) {
+function openBook(book,pos) {
   currentBook = book;
   latest = book.id;
   save('jj-latest', latest);
@@ -2125,48 +2275,34 @@ function openBook(book) {
     $('book-title').append(author);
   }
   look=layoutOf(book.layout||defaultLayout);
-  drawBook(progress[book.id]??0);
+  readerText=displayText(book).replace(/\r\n?/g,'\n');
+  drawBook(pos);
   page.focus({preventScroll:true});
 }
-function drawBook(at){
-  paint(page,$('prose'),look,displayText(currentBook));
-  const toc=$('toc');
-  const headings=[...$('prose').querySelectorAll('h2')];
-  toc.replaceChildren(new Option('章節',''),...headings.map((h,i)=>new Option(h.textContent,i)));
+function drawBook(pos){
+  readerCuts=paginate(readerText,look);
+  const toc=$('toc'),headings=[];
+  eachLine(readerText,0,readerText.length,(tag,text,at)=>{
+    if(tag==='h2')headings.push(new Option(text,locate(readerCuts,at)));
+  });
+  toc.replaceChildren(new Option('章節',''),...headings);
   toc.hidden=!headings.length;
   toc.onchange=()=>{
     if(toc.value==='')return;
-    headings[Number(toc.value)].scrollIntoView({block:'start',inline:'nearest'});
-    toc.value='';
+    showPage(Number(toc.value));remember();toc.value='';
   };
-  moveToOffset(at*maxOffset());
-  updatePosition();
+  showPage(pos===undefined?Math.round((progress[currentBook.id]||0)*(readerCuts.length-1)):locate(readerCuts,pos));
 }
-function turn(direction) {
-  moveToOffset(Math.max(0,Math.min(maxOffset(),offset()+direction*stepWidth())));
-  updatePosition();remember();
-}
+function turn(direction){showPage(readerIndex+direction);remember();}
 async function resizeText(amount) {
   const book=currentBook;
   const style={...look,size:Math.max(16,Math.min(36,look.size+amount))};
   const next={...book,layout:style};
   look=style;
-  drawBook(ratio());remember();
+  drawBook(readerCuts[readerIndex]);remember();
   try{await storeBooks([next]);book.layout=style;}
   catch{$('position').textContent='字號僅暫時生效';}
 }
-page.addEventListener('scroll', () => {
-  if (!currentBook) return;
-  updatePosition();
-  clearTimeout(scrollTimer);
-  scrollTimer = setTimeout(remember, 150);
-});
-page.addEventListener('wheel', event => {
-  if (!isVertical(look) || Math.abs(event.deltaY) <= Math.abs(event.deltaX) || !maxOffset()) return;
-  event.preventDefault();
-  const unit = event.deltaMode === 1 ? 18 : event.deltaMode === 2 ? page.clientWidth : 1;
-  page.scrollLeft -= event.deltaY * unit;
-}, {passive:false});
 document.addEventListener('keydown', event => {
   if (!currentBook || studio.open || event.target=== $("toc") || event.altKey || event.ctrlKey || event.metaKey) return;
   const directions = isVertical(look)?{ArrowLeft:1, PageDown:1, ArrowRight:-1, PageUp:-1}:{ArrowLeft:-1, PageDown:1, ArrowRight:1, PageUp:-1};
@@ -2175,7 +2311,11 @@ document.addEventListener('keydown', event => {
     turn(directions[event.key]);
   }
 });
-window.addEventListener('resize', () => { if(currentBook)updatePosition(); });
+window.addEventListener('resize', () => { clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>{
+  if(!currentBook)return;
+  if(studio.open)refreshDraft();
+  else drawBook(readerCuts[readerIndex]);
+},160); });
 window.addEventListener('pagehide', remember);
 $('next').onclick = () => turn(1);
 $('prev').onclick = () => turn(-1);
