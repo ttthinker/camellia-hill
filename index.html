@@ -173,50 +173,56 @@ header{border:0}
 #theme-toggle svg{height:20px;width:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 #theme-toggle .sun,.night #theme-toggle .moon{display:none}
 .night #theme-toggle .sun{display:block}
-:root.night{color-scheme:dark;--paper:#10160f;--ink:#f5ead4;--muted:#cbbda6;--green:#adbc99;--line:#595240;--garden:url("camellia-night.png")}
-.night body{background:radial-gradient(ellipse at top left,#0a100b,transparent 60%),var(--paper)}
+:root.night{color-scheme:dark;--paper:#2f4945;--ink:#f5ead4;--muted:#d9d2bd;--green:#c5d6ba;--line:#68766a}
+.night body{background:var(--paper)}
 .night .bar{border-color:#94836877}
 .night .brand,.night .seal,.night .footer-flower{color:#efe0bd}
 .night .seal{border:0}
 .night .primary{background:#713039;color:#fff2dc;border-color:#a4625c}
 .night .primary:hover{background:#893e43}
-.night #import{background:transparent;border:1px solid #938065;color:#f0e1c5;font-family:var(--serif)}
+.night #import{background:transparent;border:1px solid #bca784;color:#f0e1c5;font-family:var(--serif)}
 .night #import:hover,.night .outline:hover,.night .more:hover,.night .size button:hover{background:#f0d4a519}
 .night :focus-visible{outline-color:#f6c595}
-.night .hero{aspect-ratio:3.35;overflow:hidden}
-.night .art{position:absolute;inset:0 0 0 auto;margin:0;width:70%;height:100%;aspect-ratio:auto;background-image:var(--garden);background-position:right 10.94%;background-size:149.7076% 233.2574%;background-repeat:no-repeat;mask-image:linear-gradient(90deg,transparent,#000 27%);-webkit-mask-image:linear-gradient(90deg,transparent,#000 27%)}
-.night .art img,.night .cabinet-art>*{display:none}
-.night .art:after{background:linear-gradient(0deg,var(--paper),transparent 14%,transparent 94%,#0c120c77),linear-gradient(270deg,var(--paper),transparent 6%)}
-.night .flakes{opacity:.56}
+ .night .hero{aspect-ratio:2.6}
+.night .art{position:absolute;inset:0;margin:0;width:100%;height:100%;aspect-ratio:auto;background:url("camellia-line.png") center / cover no-repeat;mask-image:none;-webkit-mask-image:none}
+.night .art img,.night .flakes{display:none}
+.night .art:after{background:linear-gradient(90deg,var(--paper),transparent 20%),linear-gradient(0deg,var(--paper),transparent 5%,transparent 96%,var(--paper))}
 .night .intro{width:52%;padding-left:4%}
 .night .eyebrow{font:normal clamp(12px,1.2vw,17px) Georgia,serif;letter-spacing:.34em;text-transform:uppercase;color:#d8cbae}
 .night .intro h1{font:400 clamp(42px,5.4vw,74px)/1.35 'Kaiti TC',STKaiti,KaiTi,'BiauKai',var(--serif);letter-spacing:.12em;color:#f7ead3;text-shadow:0 2px 15px #000}
-.night .intro h1:after,.night #heading:before{content:"";display:inline-block;vertical-align:middle;width:.42em;height:.42em;background:#bf4b48;mask:var(--flower) center/contain no-repeat;-webkit-mask:var(--flower) center/contain no-repeat}
+.night .intro h1:after,.night #heading:before{content:"";display:inline-block;vertical-align:middle;width:.42em;height:.42em;background:#de7870;mask:var(--flower) center/contain no-repeat;-webkit-mask:var(--flower) center/contain no-repeat}
 .night #heading:before{width:1.15em;height:1.15em;margin:0 .52em .12em 0}
 .night #recent{background:transparent;border:0;border-bottom:1px solid #b4a076;color:#e6d6b9;padding:6px 0;border-radius:0;font:16px var(--serif)}
 .night #recent:after{content:" →"}
 .night #cabinet-path button:hover{color:#efa097}
 .night #cabinets{gap:20px}
 .night #cabinets .shelf-item{padding:0}
-.night .cabinet{padding:4px 4px 0;border:1px solid #53412f;border-radius:1px;background:linear-gradient(#3f2e20,#191811 66%);box-shadow:inset 0 0 0 1px #201c14,0 3px 8px #0002}
+.night .cabinet{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
 .night .cabinet:before,.night .cabinet:after{display:none}
-.night .cabinet-art{height:auto;aspect-ratio:452/139;border:0;box-shadow:inset 0 -1px #6c5134;overflow:hidden;background:var(--garden) var(--sx,5.535%) var(--sy,66.44%) / 339.823% 736.691% no-repeat}
-.night .shelf-item:nth-child(3n+2){--sx:50.185%}
-.night .shelf-item:nth-child(3n){--sx:94.65%}
-.night .shelf-item:nth-child(6n+4),.night .shelf-item:nth-child(6n+5),.night .shelf-item:nth-child(6n){--sy:90.282%}
-.night .cabinet-label{padding:10px 42px 10px 12px;justify-content:space-between;min-height:46px;text-align:left}
+.night .cabinet-art{height:clamp(95px,9vw,134px);border:0;border-bottom:1px solid #d8c5a7;box-shadow:none;overflow:hidden;background:transparent;padding:0 8%;gap:3px}
+.night .folio{background:transparent;box-shadow:none;border:1px solid #d7ceac;border-bottom:none;border-radius:3px 3px 0 0}
+.night .folio:nth-child(3n){background:#8b9a7e;border-color:#afbc99}
+.night .folio.slip:before{background:#e4cfad;border:none;height:29%;left:34%;right:34%}
+.night .folio:after,.night .folio:not(.slip):before{border:0;border-top:1px solid #e8d4ae;height:1px}
+.night .folio.front{background:#ac5752;border-color:#ce7970}
+.night .shelf-item:nth-child(even) .front{background:#cfaa77;border-color:#dcc299}
+.night .shelf-item:nth-child(even) .front .camellia{color:#5f453c}
+.night .folio .camellia{color:#f9e3c1}
+.night .stack i{height:12px;border:1px solid #e2d3b5;border-right:none;background:none}
+.night .stack i:nth-child(2){background:#95a68c;border-color:#95a68c}
+.night .cabinet-label{padding:10px 42px 10px 4px;justify-content:space-between;min-height:46px;text-align:left}
 .night .cabinet-label strong{font-weight:400;font-size:clamp(18px,1.5vw,22px)}
 .night .cabinet-label small,.night #cabinets .more{color:#e1d2b5}
 .night #cabinets .more{bottom:4px;right:4px}
 .night .cabinet:hover,.night .cabinet:focus-visible{border-color:#ad8b62}
-.night .cabinet:hover .cabinet-art{filter:brightness(1.13)}
-.night .tile{background:#1c2119;border-color:#514c3a}
-.night .tile:hover{background:#272d22;border-color:#978266}
-.night dialog{background:#1b211a;box-shadow:0 18px 70px #0008}
+.night .cabinet:hover .cabinet-art{filter:brightness(1.1)}
+.night .tile{background:#324742;border-color:#68746a}
+.night .tile:hover{background:#3b504a;border-color:#978266}
+.night dialog{background:#2c3e39;box-shadow:0 18px 70px #0008}
 .night dialog::backdrop{background:#040703bb}
-.night dialog input,.night dialog select,.night #manuscript,.night #toc{background:#111710;color:var(--ink);border-color:#655d48}
+.night dialog input,.night dialog select,.night #manuscript,.night #toc{background:#21312e;color:var(--ink);border-color:#747967}
 .night .danger{color:#f5aba2;border-color:#905a52}
-.night #page,.night #prose,.night #proof:not(.original),.night #proof:not(.original) #draft{background:#151d18!important;color:#ede4d1!important}
+.night #page,.night #prose,.night #proof:not(.original),.night #proof:not(.original) #draft{background:#263633!important;color:#ede4d1!important}
 #paper-view{display:none}
 .night #paper-view{display:inline-block}
 .night #reader:after{opacity:.42}
@@ -224,13 +230,13 @@ header{border:0}
 @media(max-width:700px){
  #theme-toggle{margin-right:6px;padding:7px}
  #theme-toggle span{display:none}
- .night .hero{aspect-ratio:1.65;padding:0;display:grid}
- .night .art{width:138%;right:-15%;mask-image:linear-gradient(90deg,transparent 15%,#000 60%);-webkit-mask-image:linear-gradient(90deg,transparent 15%,#000 60%)}
- .night .art:after{background:linear-gradient(0deg,var(--paper),transparent 19%,transparent 88%,#10160f99),linear-gradient(90deg,#10160ffa 15%,transparent 75%,#10160f 90%)}
- .night .intro{width:72%;padding-left:3%}
+ .night .hero{aspect-ratio:1.62;padding:0;display:grid}
+ .night .art{background-size:auto 100%;background-position:53% center}
+ .night .intro{width:55%;padding-left:0}
+ .night .art:after{background:linear-gradient(0deg,var(--paper),transparent 6%,transparent 96%,var(--paper))}
  .night .eyebrow{font-size:11px;letter-spacing:.24em}
- .night .intro h1{font-size:clamp(30px,8vw,48px);margin-top:7px}
- .night #recent{font-size:14px}
+ .night .intro h1{font-size:clamp(26px,7vw,46px);margin-top:7px}
+ .night #recent{font-size:13px;max-width:90%}
  .night #cabinets{gap:12px}
 }
 @media(max-width:610px){
@@ -238,7 +244,8 @@ header{border:0}
  .night #cabinets .more{right:0;bottom:10px}
  .night .cabinet-label strong{font-size:17px}
  .night .cabinet-label small{font-size:12px}
- .night .cabinet{padding:3px 3px 0}
+ .night .cabinet-art{height:76px;gap:2px;padding:0 2%}
+ .night .folio.lean{margin-left:12%}
 }
 </style>
 </head>
