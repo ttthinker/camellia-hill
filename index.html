@@ -1243,7 +1243,7 @@ GT2XDApYUU0mRLLz6VGUOMpCc/RXa6KxLNx55sC5v4wJd/NpxGDXz+7OEiAOlgDDjwrcUU03rJnj+4YF
 ROAAAAAAR6FOvBSX1k5I2Hom6RUu+wZxYxNmmkkxIa9pIAwOkv420jG8rve6A3kw76z484BjTLKOC12S9t7ejugY0yyidpAWJmeQRELi31RR609ZSWhZ9EVhBkpL3EgmZO7FHyvWGM55bkEzJ3Ng+N002XIAAA=="><div class="flakes"><i style="--x:8%;--d:3px;--t:14s;--delay:-0.0s"></i><i style="--x:55%;--d:4px;--t:15s;--delay:-3.7s"></i><i style="--x:3%;--d:5px;--t:16s;--delay:-7.4s"></i><i style="--x:50%;--d:6px;--t:17s;--delay:-11.1s"></i><i style="--x:97%;--d:3px;--t:18s;--delay:-14.8s"></i><i style="--x:45%;--d:4px;--t:19s;--delay:-2.6s"></i><i style="--x:92%;--d:5px;--t:20s;--delay:-6.3s"></i><i style="--x:40%;--d:6px;--t:14s;--delay:-10.0s"></i><i style="--x:87%;--d:3px;--t:15s;--delay:-13.7s"></i><i style="--x:35%;--d:4px;--t:16s;--delay:-1.4s"></i><i style="--x:82%;--d:5px;--t:17s;--delay:-5.1s"></i><i style="--x:30%;--d:6px;--t:18s;--delay:-8.8s"></i><i style="--x:77%;--d:3px;--t:19s;--delay:-12.5s"></i><i style="--x:25%;--d:4px;--t:20s;--delay:-0.2s"></i><i style="--x:72%;--d:5px;--t:14s;--delay:-3.9s"></i><i style="--x:20%;--d:6px;--t:15s;--delay:-7.6s"></i><i style="--x:67%;--d:3px;--t:16s;--delay:-11.4s"></i><i style="--x:15%;--d:4px;--t:17s;--delay:-15.1s"></i></div></div>
  </section>
  <section class="collection" aria-labelledby="heading">
-  <div class="section-head"><div><button id="back" class="quiet" hidden>返回分類</button><h2 id="heading">藏書分類</h2></div><div class="tools"><button id="open-bin" class="outline" disabled>回收站</button><button id="add-category" class="outline">＋ 新增分類</button></div></div>
+  <div class="section-head"><div><button id="back" class="quiet" hidden>返回分類</button><h2 id="heading">藏書分類</h2></div><div class="tools"><button id="open-bin" class="outline" disabled>回收站</button><button id="rename-category" class="outline" hidden>重新命名</button><button id="add-category" class="outline">＋ 新增分類</button></div></div>
   <div id="grid" class="grid"></div>
   <p id="status" role="status"></p>
  </section>
@@ -1270,7 +1270,7 @@ ROAAAAAAR6FOvBSX1k5I2Hom6RUu+wZxYxNmmkkxIa9pIAwOkv420jG8rve6A3kw76z484BjTLKOC12S
   <div class="dialog-actions"><button class="outline" data-close>關閉</button><button id="backup-restore" class="primary" hidden>確認合併</button></div>
 </dialog>
 <dialog id="import-dialog"><form id="import-form"><h2>匯入本地書籍</h2><p>可一次匯入 EPUB、TXT 和 Markdown。EPUB 只擷取章節與文字，不保留圖片及原版面，不支援 DRM 加密書。</p><label>作者（留空自動讀取 EPUB 署名，填寫則套用至全部）<input id="import-author" maxlength="160" placeholder="可留空"></label><label>分類<select id="destination"></select></label><label>本地檔案<input required id="files" type="file" accept=".epub,application/epub+zip,.txt,.md,text/plain,text/markdown" multiple></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit">匯入</button></div><p id="import-status" role="status"></p></form></dialog>
-<dialog id="category-dialog"><form id="category-form"><h2>新增分類</h2><label>分類名稱<input id="category-name" required maxlength="32" placeholder="例如：旅行筆記"></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit">新增</button></div><p id="category-status" role="status"></p></form></dialog>
+<dialog id="category-dialog"><form id="category-form"><h2 id="category-title">新增分類</h2><label>分類名稱<input id="category-name" required maxlength="32" placeholder="例如：旅行筆記"></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit" id="category-submit">新增</button></div><p id="category-status" role="status"></p></form></dialog>
 <style>
 .book-fields label>span{display:flex;align-items:center;gap:10px}
 .book-fields input{min-width:0;flex:1}
@@ -2158,10 +2158,11 @@ function manageBook(book){
   manage(byline(book),'移出書架後仍保留正文、排版與閱讀進度。',actions);
 }
 function manageCategory(name){
+  const rename=actionButton('重新命名',()=>openCategoryForm(name));
   const other=categories.filter(c=>c!==name);
   const members=books.filter(b=>b.category===name);
   if(!other.length){
-    manage(name,'書架至少需要一個分類。請先新增其他分類。',[]);
+    manage(name,'可以修改名稱。書架至少需要保留一個分類。',[rename]);
     return;
   }
   const target=chooseDestination(other);
@@ -2175,7 +2176,7 @@ function manageCategory(name){
     save('jj-categories',categories);
     return '已刪除「'+name+'」分類。'+(members.length?'書籍已移至「'+destination+'」。':'');
   }),true);
-  manage(name,members.length?'刪除分類後，以下分類將接收其中的 '+members.length+' 本書（含回收站與試讀），不會刪除書籍。':'確定刪除此空分類？',members.length?[target,remove]:[remove]);
+  manage(name,members.length?'刪除分類後，以下分類將接收其中的 '+members.length+' 本書（含回收站與試讀），不會刪除書籍。':'確定刪除此空分類？',members.length?[target,rename,remove]:[rename,remove]);
 }
 async function purgeBooks(items){
   const victims=items.filter(b=>b.deletedAt&&!isSample(b));
@@ -2233,6 +2234,8 @@ function renderLibrary() {
   $('back').hidden = currentCategory === null;
   $('heading').textContent = currentCategory ?? '藏書分類';
   $('add-category').hidden = currentCategory !== null;
+  $('rename-category').hidden = currentCategory === null;
+  $('rename-category').disabled = !shelfReady;
   const recentBook = active.find(book => book.id === latest);
   $('recent').hidden = !recentBook;
   if (recentBook) {
@@ -2456,18 +2459,62 @@ $('import-form').onsubmit = async event => {
   } finally { submit.disabled = false; }
 };
 
-$('category-form').onsubmit = event => {
+let categoryBeingEdited=null;
+function openCategoryForm(oldName=null){
+  if(changingShelf)return;
+  if($('manage').open)$('manage').close();
+  categoryBeingEdited=oldName;
+  const editing=oldName!==null;
+  $('category-title').textContent=editing?'重新命名分類':'新增分類';
+  $('category-submit').textContent=editing?'儲存':'新增';
+  $('category-status').textContent='';
+  const field=$('category-name');
+  field.value=oldName??'';
+  $('category-dialog').showModal();
+  field.focus();field.select();
+}
+$('category-dialog').oncancel=e=>{if(changingShelf)e.preventDefault();};
+$('category-form').onsubmit=async event=>{
   event.preventDefault();
-  const name = traditional($('category-name').value.trim());
-  if (!name || categories.includes(name)) {
-    $('category-status').textContent = name ? '這個分類已存在。' : '請輸入分類名稱。';
+  if(changingShelf)return;
+  const old=categoryBeingEdited,editing=old!==null;
+  const raw=$('category-name').value.trim();
+  const name=raw===old?raw:traditional(raw);
+  const dialog=$('category-dialog');
+  if(name===old){dialog.close();return;}
+  if(!name||categories.includes(name)){
+    $('category-status').textContent=name?'這個分類已存在。':'請輸入分類名稱。';
     return;
   }
-  categories = [...categories, name];
-  $('category-dialog').close();
-  showCategory(name);
-  save('jj-categories', categories);
-  queueBackup();
+  if(editing&&(!shelfReady||!categories.includes(old))){
+    $('category-status').textContent='請重新整理書架後再試。';
+    return;
+  }
+  const next=editing?categories.map(c=>c===old?name:c):[...categories,name];
+  const members=editing?books.filter(b=>b.category===old):[];
+  changingShelf=true;
+  dialog.inert=true;
+  try{
+    const key='jj-categories';
+    localStorage.setItem(key,JSON.stringify(next));
+    try{
+      if(members.length)await storeBooks(members.map(b=>({...b,category:name})));
+    }catch(err){
+      localStorage.setItem(key,JSON.stringify(categories));
+      throw err;
+    }
+    for(const book of members)book.category=name;
+    categories=next;
+    dialog.close();
+    if(editing){
+      if(currentCategory===old)currentCategory=name;
+      renderLibrary();
+      $('status').textContent='已將「'+old+'」改名為「'+name+'」。';
+    }else showCategory(name);
+    queueBackup();
+  }catch{
+    $('category-status').textContent='無法儲存分類，請檢查瀏覽器的儲存空間後再試。';
+  }finally{dialog.inert=false;changingShelf=false;}
 };
 
 const page = $('page');
@@ -2550,11 +2597,8 @@ $('smaller').onclick = () => resizeText(-2);
 $('home').onclick = $('back').onclick = () => showCategory(null);
 $('leave').onclick = () => showCategory(currentCategory);
 $('import').onclick = openImport;
-$('add-category').onclick = () => {
-  $('category-form').reset();
-  $('category-status').textContent = '';
-  $('category-dialog').showModal();
-};
+$('add-category').onclick=()=>openCategoryForm();
+$('rename-category').onclick=()=>openCategoryForm(currentCategory);
 document.querySelectorAll('[data-close]').forEach(button => {
   button.onclick = () => button.closest('dialog').close();
 });
