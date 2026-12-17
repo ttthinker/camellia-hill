@@ -374,7 +374,7 @@ dialog input,dialog select,#manuscript,#toc,.night dialog input,.night dialog se
 
 #options #flow-label{display:flex;align-items:center;gap:12px;white-space:nowrap}
 #options #flow{flex:1;padding:5px 8px}
-#reader[data-flow="英文詩集"] #book-title{font-family:Georgia,serif;font-weight:400;letter-spacing:.01em}
+#reader[data-flow="英文詩集"] #book-title{font-family:Baskerville,Georgia,serif;font-weight:400;letter-spacing:.01em}
 #reader[data-flow="英文詩集"] #book-title small{font-family:Georgia,serif;letter-spacing:0;font-style:italic}
 #reader[data-flow="英文詩集"] #toc{max-width:min(29%,320px)}
 #prose .poem-link{color:inherit;display:block;font:inherit;background:none;padding:0;text-align:left;border:0;cursor:pointer}
@@ -828,12 +828,12 @@ function versePages(lines,height,s){
   for(let p=1;p<pages.length;p++){
     const prev=starts.get(pages[p-1]),mid=starts.get(pages[p]);
     const end=p+1===pages.length?lines.length:starts.get(pages[p+1]);
-    if(prev==null||mid==null||end==null||lines[mid].title||lines[mid].link||
+    if(prev==null||mid==null||end==null||lines[mid].title||
        (end<lines.length&&!lines[end].title))continue;
     let tail=0,total=0,hasBreak=false;
     for(let j=prev;j<end;j++){
       const row=lines[j];
-      if(row.blank||row.link||row.height>height){hasBreak=true;break;}
+      if(row.blank||row.link!==lines[mid].link||row.height>height){hasBreak=true;break;}
       total+=row.height;
       if(j>=mid)tail+=row.height;
     }
@@ -853,7 +853,7 @@ function versePages(lines,height,s){
 let verseMap={links:new Map(),titles:new Set()},readingVerseMap=verseMap;
 function verseCSS(title,blank,continued,s){
   if(blank)return 'margin:0;height:.85em;line-height:.85;overflow:hidden';
-  if(title)return 'font-size:1.25em;font-weight:400;line-height:1.35;margin:0 0 .85em;letter-spacing:0;text-align:left';
+  if(title)return 'font-family:Baskerville,Georgia,serif;font-style:italic;font-size:1.4em;font-weight:400;line-height:1.2;margin:0 0 .78em;letter-spacing:0;text-align:left';
   return 'margin:0 0 '+s.gap+'em;padding-inline-start:1.5em;text-indent:'+(continued?0:s.indent-1.5)+'em;tab-size:4;break-inside:avoid';
 }
 const isEnglish=s=>s?.flow===englishMode||isVerse(s);
@@ -877,8 +877,9 @@ function importStyle(record,choice){
 }
 function screenLayout(s){
   if(!isEnglish(s))return s;
-  const extra=Math.max(0,Math.floor((page.clientWidth-s.left-s.right-s.size*(isVerse(s)?37:34))/2));
-  return {...s,left:s.left+extra,right:s.right+extra};
+  const extra=Math.max(0,Math.floor((page.clientWidth-s.left-s.right-s.size*(isVerse(s)?34.5:34))/2));
+  const inset=isVerse(s)&&page.clientHeight>=550&&s.top===24&&s.bottom===24?18:0;
+  return {...s,left:s.left+extra,right:s.right+extra,top:s.top+inset,bottom:s.bottom+inset};
 }
 // English pages break at word boundaries. Keep offsets in the original UTF-16 text.
 function englishPages(text,s,runs){
@@ -894,7 +895,7 @@ function englishPages(text,s,runs){
     let em=cache.get(key);
     if(em===undefined){
       if(ctx){
-        const font=(bold?'bold ':'')+'100px '+faces[face];
+        const font=verse&&bold&&face===s.face?'italic 100px Baskerville,Georgia,serif':(bold?'bold ':'')+'100px '+faces[face];
         if(font!==activeFont){ctx.font=font;activeFont=font;}
         em=ctx.measureText(c).width/100;
       }else em=/\s/.test(c) ? 0.3 : /[A-Za-z0-9]/.test(c) ? 0.55 : 1;
@@ -906,11 +907,11 @@ function englishPages(text,s,runs){
     if(offset>=text.length)break;
     const heading=headingLine.test(line.trim())||(verse&&verseMap.titles.has(offset));
     const item=verse?{at:offset,rows:[],height:0,title:heading,blank:!line.trim(),link:verseMap.links.has(offset)}:null;
-    const base=s.size*(heading?1.25:1);
+    const base=s.size*(heading?(verse?1.4:1.25):1);
     let x=heading?(verse?0:base*2.7):verse&&verseMap.wraps.has(offset)?base*1.5:s.indent*base,tall=base;
     rowStart=offset;
     function finish(){
-      const h=tall*(verse&&heading?1.35:s.leading);
+      const h=tall*(verse&&heading?1.2:s.leading);
       if(verse){
         item.rows.push([rowStart,h]);item.height+=h;return;
       }
@@ -945,7 +946,7 @@ function englishPages(text,s,runs){
     }
     finish();
     if(verse){
-      const gap=heading?base*.85:s.gap*s.size;
+      const gap=heading?base*.78:s.gap*s.size;
       item.rows.at(-1)[1]+=gap;item.height+=gap;rows.push(item);
     }
     used+=heading?base*.6:s.gap*s.size;
