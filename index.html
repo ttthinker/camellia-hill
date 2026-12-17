@@ -100,12 +100,58 @@ function save(key, value) {
 }
 
 const db = new Promise((resolve, reject) => {
-  const request = indexedDB.open('juanjian', 1);
-  request.onupgradeneeded = () => request.result.createObjectStore('books', {keyPath:'id'});
+  const request = indexedDB.open('camellia-hill', 1);
+  request.onupgradeneeded = () => {
+    request.result.createObjectStore('books', {keyPath:'id'});
+    request.result.createObjectStore('meta');
+  };
   request.onsuccess = () => resolve(request.result);
   request.onerror = () => reject(request.error);
   request.onblocked = () => reject(new Error('資料庫正被其他分頁使用'));
+}).then(async connection => {
+  try {
+    await migrateBooks(connection);
+  } catch {
+    $('status').textContent = '舊書庫尚未移轉，原書仍保留。請確認儲存空間後重新整理。';
+  }
+  return connection;
 });
+
+async function migrateBooks(connection) {
+  const done = await new Promise((resolve, reject) => {
+    const check = connection.transaction('meta').objectStore('meta').get('migrated');
+    check.onsuccess = () => resolve(check.result);
+    check.onerror = () => reject(check.error);
+  });
+  if (done) return;
+  const records = await new Promise((resolve, reject) => {
+    const old = indexedDB.open('juanjian');
+    // Abort creation when this browser never had the old library.
+    old.onupgradeneeded = () => { old.transaction.abort(); resolve([]); };
+    old.onerror = () => reject(old.error);
+    old.onsuccess = () => {
+      const source = old.result;
+      try {
+        const read = source.transaction('books').objectStore('books').getAll();
+        read.onsuccess = () => resolve(read.result);
+        read.onerror = () => reject(read.error);
+      } catch (error) { reject(error); }
+      finally { source.close(); }
+    };
+  });
+  await new Promise((resolve, reject) => {
+    const tx = connection.transaction(['books','meta'], 'readwrite');
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+    const target = tx.objectStore('books');
+    const keys = target.getAllKeys();
+    keys.onsuccess = () => {
+      const existing = new Set(keys.result);
+      for (const book of records) if (!existing.has(book.id)) target.add(book);
+      tx.objectStore('meta').put(true, 'migrated');
+    };
+  });
+}
 let books = [...samples];
 let categories = setting('jj-categories', defaults);
 let progress = setting('jj-progress', {});
