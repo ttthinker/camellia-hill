@@ -96,15 +96,16 @@ dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-ra
  <article id="page" tabindex="0" aria-label="書籍正文"><div id="prose"></div></article>
  <div class="pagination"><button id="next" class="outline">下一頁</button><output id="position"></output><button id="prev" class="outline">上一頁</button></div>
 </main>
-<footer id="footer"><span class="footer-mark"><span aria-hidden="true" class="footer-flower"><span class="camellia"><i></i><i></i><i></i><i></i><i></i></span></span>海榴書房</span><button class="outline" id="backup-open" disabled>夸克備份與還原</button></footer>
+<footer id="footer"><span class="footer-mark"><span aria-hidden="true" class="footer-flower"><span class="camellia"><i></i><i></i><i></i><i></i><i></i></span></span>海榴書房</span><button class="outline" id="backup-open" disabled>備份與還原</button></footer>
 <dialog id="backup-panel" aria-labelledby="backup-title">
-  <h2 id="backup-title">夸克網盤備份</h2>
-  <p>選取已在夸克開啟備份的「海榴書房」資料夾。連接後，匯入書籍或返回書架時會自動儲存。請保持夸克運行。</p>
-  <p>備份含完整書籍、回收站、分類及閱讀進度，未加密，請勿分享。上傳狀態請在夸克確認。</p>
+  <h2 id="backup-title">備份與還原</h2>
+  <p>請建立或選取名為「海榴書房」的專用資料夾。授權後，匯入書籍或返回書架時，網站會自動將備份寫入這個資料夾。</p>
+  <p>如需雲端備份，請將資料夾放在自己的雲端硬碟同步目錄內，或在雲端硬碟應用程式中設定自動備份。請在該程式中確認上傳狀態。</p>
+  <p>備份包含書籍全文、修改稿、排版、回收站、分類及閱讀進度，未加密，請勿分享。</p>
   <div class="dialog-actions"><button id="backup-connect" class="primary">連接資料夾</button><button id="backup-now" class="outline" hidden>立即備份</button><button id="backup-stop" class="outline" hidden>停止寫入</button></div>
   <p id="backup-state" role="status"></p>
   <hr><button id="backup-download" class="outline">下載備份檔</button>
-  <label>從夸克下載備份後，選取 JSON 檔還原<input type="file" id="backup-input" accept=".json,application/json"></label>
+  <label>選取本機或雲端硬碟中的 JSON 備份檔還原<input type="file" id="backup-input" accept=".json,application/json"></label>
   <label style="display:flex;align-items:center"><input style="width:auto" type="checkbox" id="use-positions">用備份的進度、最近閱讀及字號覆蓋本機設定</label>
   <label style="display:flex;align-items:center"><input type="checkbox" id="use-edits" style="width:auto">套用相同書籍的備份書名、修改稿及排版，並還原預設排版（保留本機原文）</label>
   <label id="shelf-option" class="tick" style="display:flex;align-items:center" hidden><input id="use-shelf" type="checkbox" style="width:auto">還原備份的分類與回收站狀態，保留本機獨有的書籍</label>
@@ -440,7 +441,7 @@ async function folderRecord(value) {
 function updateBackupButtons() {
   $('backup-connect').hidden = !!backupFolder || !window.showDirectoryPicker;
   $('backup-now').hidden = $('backup-stop').hidden = !backupFolder;
-  $('backup-open').textContent = backupFolder ? '夸克備份 · 已連接' : '夸克備份與還原';
+  $('backup-open').textContent = backupFolder ? '備份與還原 · 已連接' : '備份與還原';
 }
 async function snapshot() {
   const records = await storedBooks();
@@ -471,7 +472,7 @@ async function writeBackup(manual) {
     updateBackupButtons();
   } catch {
     backupState('未寫入。請按「立即備份」重新授權，或檢查資料夾和磁碟空間。');
-    $('backup-open').textContent = '夸克備份 · 需處理';
+    $('backup-open').textContent = '備份與還原 · 需處理';
   } finally { writing = false; }
 }
 $('backup-open').onclick = () => $('backup-panel').showModal();
@@ -484,7 +485,7 @@ $('backup-connect').onclick = async () => {
     backupFolder = folder;
     updateBackupButtons();
     await writeBackup(true);
-  } catch (e) { if (e.name !== 'AbortError') backupState('無法連接，請下載備份檔後自行上傳至夸克。'); }
+  } catch (e) { if (e.name !== 'AbortError') backupState('無法連接資料夾，請改用「下載備份檔」。'); }
 };
 $('backup-now').onclick = () => writeBackup(true);
 $('backup-stop').onclick = async () => {
@@ -493,7 +494,7 @@ $('backup-stop').onclick = async () => {
     backupFolder = null;
     clearTimeout(backupTimer);
     updateBackupButtons();
-    backupState('已停止本頁自動寫入。原有檔案與夸克備份任務仍保留。');
+    backupState('已停止本頁自動寫入。原有檔案與雲端硬碟的同步設定不受影響。');
   } catch { backupState('未能解除連接，請重新整理再試。'); }
 };
 $('backup-download').onclick = async () => {
@@ -503,7 +504,7 @@ $('backup-download').onclick = async () => {
     link.download = 'camellia-hill-' + Date.now() + '.json';
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-    backupState('請將下載的 JSON 檔上傳至夸克網盤。');
+    backupState('請妥善保存下載的 JSON 檔，也可上傳至自己的雲端硬碟。');
   } catch { backupState('備份失敗，請檢查本地書庫。'); }
 };
 function readArchive(data) {
@@ -600,7 +601,7 @@ async function setupBackup() {
   try { backupFolder = await folderRecord(); } catch { backupFolder = null; }
   updateBackupButtons();
   $('backup-open').disabled = false;
-  backupState(backupFolder ? '已連接海榴書房資料夾。可按「立即備份」檢查寫入權限。' : window.showDirectoryPicker ? '尚未連接。也可手動下載備份。' : '此瀏覽器請下載備份檔後上傳至夸克。');
+  backupState(backupFolder ? '已連接海榴書房資料夾。可按「立即備份」檢查寫入權限。' : window.showDirectoryPicker ? '尚未連接。也可手動下載備份。' : '此瀏覽器不支援連接資料夾，請使用「下載備份檔」。');
 }
 
 function tile(title, subtitle, color, action) {
