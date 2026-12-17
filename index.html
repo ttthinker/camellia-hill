@@ -37,6 +37,7 @@ footer{padding:20px 0;margin-top:30px;border-top:1px solid var(--line);color:var
 dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-radius:8px;background:#fcfcf6;color:var(--ink);padding:25px}dialog::backdrop{background:#222a2380}dialog p{color:var(--muted);margin:8px 0}dialog label{display:grid;gap:5px;margin:14px 0}dialog input,dialog select{width:100%;padding:8px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:4px}.dialog-actions{display:flex;justify-content:flex-end;gap:8px}p[role=status]:empty{display:none}
 @media(max-width:740px){.bar,main,footer{width:calc(100% - 32px)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.intro{padding:26px}.hero{margin-top:24px}.tile{padding:12px;gap:10px}}
 @media(max-width:470px){.hero{min-height:300px}.intro{align-self:start}.art{inset:97px 5px 0 36%}.sprig{width:92%;right:4%;top:3%;height:190px}.bud::after{height:36px}.grid{grid-template-columns:1fr}.bar{height:64px}.readbar #book-title{font-size:17px}footer{align-items:flex-start;flex-direction:column}}
+#backup-panel{width:min(490px,94vw);max-height:90dvh;overflow:auto;line-height:1.65}#backup-panel h2{margin:0 0 12px}#backup-panel hr{border:0;border-top:1px solid var(--line);margin:18px 0}#backup-panel .dialog-actions{flex-wrap:wrap}#backup-state,#backup-preview{color:var(--ink);overflow-wrap:anywhere}#backup-panel button[hidden]{display:none}
 </style>
 
 
@@ -59,7 +60,19 @@ dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-ra
  <article id="page" tabindex="0" aria-label="書籍正文"><div id="prose"></div></article>
  <div class="pagination"><button id="next" class="outline">下一頁</button><output id="position"></output><button id="prev" class="outline">上一頁</button></div>
 </main>
-<footer id="footer"><span class="footer-mark"><span aria-hidden="true" class="footer-flower"><span class="camellia"><i></i><i></i><i></i><i></i><i></i></span></span>海榴書房</span><span>書籍與閱讀進度儲存於此瀏覽器</span></footer>
+<footer id="footer"><span class="footer-mark"><span aria-hidden="true" class="footer-flower"><span class="camellia"><i></i><i></i><i></i><i></i><i></i></span></span>海榴書房</span><button class="outline" id="backup-open" disabled>夸克備份與還原</button></footer>
+<dialog id="backup-panel" aria-labelledby="backup-title">
+  <h2 id="backup-title">夸克網盤備份</h2>
+  <p>選取已在夸克開啟備份的「海榴書房」資料夾。連接後，匯入書籍或返回書架時會自動儲存。請保持夸克運行。</p>
+  <p>備份含完整書籍、分類及閱讀進度，未加密，請勿分享。上傳狀態請在夸克確認。</p>
+  <div class="dialog-actions"><button id="backup-connect" class="primary">連接資料夾</button><button id="backup-now" class="outline" hidden>立即備份</button><button id="backup-stop" class="outline" hidden>停止寫入</button></div>
+  <p id="backup-state" role="status"></p>
+  <hr><button id="backup-download" class="outline">下載備份檔</button>
+  <label>從夸克下載備份後，選取 JSON 檔還原<input type="file" id="backup-input" accept=".json,application/json"></label>
+  <label style="display:flex;align-items:center"><input style="width:auto" type="checkbox" id="use-positions">用備份的進度、最近閱讀及字號覆蓋本機設定</label>
+  <p id="backup-preview" role="status"></p>
+  <div class="dialog-actions"><button class="outline" data-close>關閉</button><button id="backup-restore" class="primary" hidden>確認合併</button></div>
+</dialog>
 <dialog id="import-dialog"><form id="import-form"><h2>匯入本地書籍</h2><p>支援 TXT 與純文字 Markdown，可一次選擇多本。</p><label>分類<select id="destination"></select></label><label>本地檔案<input required id="files" type="file" accept=".txt,.md,text/plain,text/markdown" multiple></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit">匯入</button></div><p id="import-status" role="status"></p></form></dialog>
 <dialog id="category-dialog"><form id="category-form"><h2>新增分類</h2><label>分類名稱<input id="category-name" required maxlength="32" placeholder="例如：旅行筆記"></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit">新增</button></div><p id="category-status" role="status"></p></form></dialog>
 <script>
@@ -179,6 +192,154 @@ async function storeBooks(additions) {
   });
 }
 
+let backupFolder, pendingBackup, backupTimer, writing = false, readyForBackup = false;
+const backupState = message => { $('backup-state').textContent = message; };
+async function folderRecord(value) {
+  const connection = await db;
+  return new Promise((resolve, reject) => {
+    const tx = connection.transaction('meta', value === undefined ? 'readonly' : 'readwrite');
+    const meta = tx.objectStore('meta');
+    const request = value === undefined ? meta.get('backupFolder') : value ? meta.put(value, 'backupFolder') : meta.delete('backupFolder');
+    tx.oncomplete = () => resolve(request.result);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+function updateBackupButtons() {
+  $('backup-connect').hidden = !!backupFolder || !window.showDirectoryPicker;
+  $('backup-now').hidden = $('backup-stop').hidden = !backupFolder;
+  $('backup-open').textContent = backupFolder ? '夸克備份 · 已連接' : '夸克備份與還原';
+}
+async function snapshot() {
+  const records = await storedBooks();
+  return new Blob([JSON.stringify({format:'camellia-hill-v1', date:new Date().toISOString(), books:records, categories, progress, latest, size})], {type:'application/json'});
+}
+function queueBackup(delay = 900) {
+  if (!backupFolder || !readyForBackup) return;
+  clearTimeout(backupTimer);
+  backupTimer = setTimeout(() => writeBackup(false), delay);
+}
+async function writeBackup(manual) {
+  if (!backupFolder || !readyForBackup) return;
+  if (writing) return queueBackup();
+  writing = true;
+  const folder = backupFolder;
+  try {
+    const options = {mode:'readwrite'};
+    const permission = await (manual ? folder.requestPermission(options) : folder.queryPermission(options));
+    if (permission !== 'granted') throw Error();
+    const data = await snapshot();
+    if (folder !== backupFolder) return;
+    // Rotate seven daily snapshots instead of overwriting the only copy.
+    const file = await folder.getFileHandle('camellia-hill-' + new Date().getDay() + '.json', {create:true});
+    const stream = await file.createWritable();
+    await stream.write(data);
+    await stream.close();
+    backupState('已寫入 ' + file.name + ' · ' + new Date().toLocaleString() + '。同一星期幾的檔案會更新，最多保留七份。');
+    updateBackupButtons();
+  } catch {
+    backupState('未寫入。請按「立即備份」重新授權，或檢查資料夾和磁碟空間。');
+    $('backup-open').textContent = '夸克備份 · 需處理';
+  } finally { writing = false; }
+}
+$('backup-open').onclick = () => $('backup-panel').showModal();
+$('backup-connect').onclick = async () => {
+  try {
+    const folder = await window.showDirectoryPicker({mode:'readwrite', id:'camellia-hill'});
+    if (folder.name !== '海榴書房') return backupState('請選擇名為「海榴書房」的專用資料夾。');
+    if (!confirm('允許自動寫入此資料夾？將按星期輪替，更新同名 camellia-hill-0.json 至 6.json。不同裝置請使用不同資料夾。')) return;
+    await folderRecord(folder);
+    backupFolder = folder;
+    updateBackupButtons();
+    await writeBackup(true);
+  } catch (e) { if (e.name !== 'AbortError') backupState('無法連接，請下載備份檔後自行上傳至夸克。'); }
+};
+$('backup-now').onclick = () => writeBackup(true);
+$('backup-stop').onclick = async () => {
+  try {
+    await folderRecord(null);
+    backupFolder = null;
+    clearTimeout(backupTimer);
+    updateBackupButtons();
+    backupState('已停止本頁自動寫入。原有檔案與夸克備份任務仍保留。');
+  } catch { backupState('未能解除連接，請重新整理再試。'); }
+};
+$('backup-download').onclick = async () => {
+  try {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await snapshot());
+    link.download = 'camellia-hill-' + Date.now() + '.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    backupState('請將下載的 JSON 檔上傳至夸克網盤。');
+  } catch { backupState('備份失敗，請檢查本地書庫。'); }
+};
+function readArchive(data) {
+  const validText = s => typeof s === 'string' && s.trim().length > 0;
+  if (data.format !== 'camellia-hill-v1' || !Array.isArray(data.books) || !Array.isArray(data.categories) || !data.categories.every(validText) || !Number.isFinite(Date.parse(data.date)) || !data.progress || typeof data.progress !== 'object') throw Error();
+  const seen = new Set(samples.map(book => book.id));
+  const records = data.books.map(({id, title, category, content}) => {
+    if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/i.test(id) || seen.has(id) || ![title,category,content].every(validText)) throw Error();
+    seen.add(id);
+    return {id,title,category,content};
+  });
+  const positions = Object.fromEntries(Object.entries(data.progress).filter(([id,p]) => seen.has(id) && Number.isFinite(p) && p >= 0 && p <= 1));
+  return {records, positions, categories:data.categories, latest:seen.has(data.latest) ? data.latest : '', size:Number.isInteger(data.size) && data.size >= 16 && data.size <= 36 ? data.size : 23, date:new Date(data.date)};
+}
+const preview = $('backup-preview');
+const restoreButton = $('backup-restore');
+$('backup-input').onchange = async event => {
+  const file = event.target.files[0];
+  restoreButton.hidden = true;
+  pendingBackup = null;
+  preview.textContent = '';
+  if (!file) return;
+  try {
+    const archive = readArchive(JSON.parse(await file.text()));
+    if (file !== $('backup-input').files[0]) return;
+    const ids = new Set(books.map(book => book.id));
+    const count = archive.records.filter(book => !ids.has(book.id)).length;
+    preview.textContent = archive.date.toLocaleString() + ' · 共 ' + archive.records.length + ' 本，新增 ' + count + ' 本。相同編號的書籍保留本機版本。';
+    pendingBackup = archive;
+    restoreButton.hidden = false;
+  } catch { preview.textContent = '無法辨識備份，請選擇海榴書房匯出的完整 JSON 檔。'; }
+};
+restoreButton.onclick = async () => {
+  const archive = pendingBackup;
+  if (!archive || restoreButton.disabled) return;
+  restoreButton.disabled = true;
+  $('backup-input').disabled = true;
+  try {
+    const ids = new Set((await storedBooks()).map(book => book.id));
+    const additions = archive.records.filter(book => !ids.has(book.id));
+    await storeBooks(additions);
+    books.push(...additions);
+    categories = [...new Set([...categories,...archive.categories,...archive.records.map(book => book.category)])];
+    save('jj-categories', categories);
+    if ($('use-positions').checked) {
+      progress = {...progress,...archive.positions};
+      latest = archive.latest || latest;
+      size = archive.size;
+      save('jj-latest',latest);
+      save('jj-size',size);
+    } else progress = {...archive.positions,...progress};
+    save('jj-progress',progress);
+    pendingBackup = null;
+    restoreButton.hidden = true;
+    $('backup-input').value = '';
+    preview.textContent = '已合併，新增 ' + additions.length + ' 本。';
+    showCategory(null);
+    queueBackup();
+  } catch { preview.textContent = '合併失敗，請檢查可用空間後重試。'; }
+  finally { restoreButton.disabled = false; $('backup-input').disabled = false; }
+};
+async function setupBackup() {
+  readyForBackup = true;
+  try { backupFolder = await folderRecord(); } catch { backupFolder = null; }
+  updateBackupButtons();
+  $('backup-open').disabled = false;
+  backupState(backupFolder ? '已連接海榴書房資料夾。可按「立即備份」檢查寫入權限。' : window.showDirectoryPicker ? '尚未連接。也可手動下載備份。' : '此瀏覽器請下載備份檔後上傳至夸克。');
+}
+
 function tile(title, subtitle, color, action) {
   const button = document.createElement('button');
   button.className = 'tile';
@@ -228,7 +389,7 @@ function renderLibrary() {
   }
 }
 function showCategory(category) {
-  if (currentBook) remember();
+  if (currentBook) { remember(); queueBackup(); }
   clearTimeout(scrollTimer);
   currentBook = null;
   currentCategory = category;
@@ -280,6 +441,7 @@ $('import-form').onsubmit = async event => {
     books.push(...additions);
     $('import-dialog').close();
     showCategory(destination);
+    queueBackup();
     $('status').textContent = '已匯入 ' + additions.length + ' 本。' + (rejected.length ? ' 無法讀取：' + rejected.join('、') : '');
   } catch {
     $('import-status').textContent = '無法儲存書籍，請檢查瀏覽器的儲存設定或可用空間。';
@@ -297,6 +459,7 @@ $('category-form').onsubmit = event => {
   $('category-dialog').close();
   showCategory(name);
   save('jj-categories', categories);
+  queueBackup();
 };
 
 const page = $('page');
@@ -319,6 +482,7 @@ function remember() {
   if (!currentBook || page.hidden || $('reader').hidden) return;
   progress[currentBook.id] = ratio();
   save('jj-progress', progress);
+  queueBackup(30000);
 }
 function openBook(book) {
   currentBook = book;
@@ -397,6 +561,7 @@ storedBooks().then(stored => {
   books.push(...stored);
   categories = [...new Set([...categories, ...stored.map(book => book.category)])];
   renderLibrary();
+  setupBackup();
 }).catch(() => { $('status').textContent = '此瀏覽器目前無法存取本地書庫，仍可開啟試讀。'; });
 
 </script>
