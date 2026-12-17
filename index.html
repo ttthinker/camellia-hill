@@ -108,6 +108,57 @@ header{border:0}
  @keyframes drift{0%{opacity:0}15%,70%{opacity:.85}100%{opacity:0;transform:translate(12px,55vw)}}
 }
 .camellia{display:block;aspect-ratio:1}.art{z-index:0}.tile>span:last-child{min-width:0}.brand .seal{--flower-paper:transparent}
+
+/* 海榴書櫃 */
+#cabinet-path{display:flex;align-items:center;flex-wrap:wrap;gap:9px;color:var(--muted);font:15px/1.8 var(--serif);margin:24px 0 -8px}
+#cabinet-path button{font:inherit;text-decoration:none;overflow-wrap:anywhere}
+#cabinet-path button:hover{color:#9d4134;text-decoration:underline}
+#cabinet-path span{color:#a18a70}
+#heading{overflow-wrap:anywhere}
+#rename-category{border-left:1px solid #978c76}
+#book-group{margin:30px 0 16px;display:flex;align-items:center;gap:15px;font:600 20px var(--serif);letter-spacing:.14em}
+#book-group:after{content:"";flex:1;border-top:1px solid var(--line)}
+#cabinets{gap:26px 22px;margin:8px 0 22px}
+#cabinets .shelf-item{padding:0 3px 6px;isolation:isolate}
+#cabinets .more{top:auto;bottom:17px;right:11px;color:#705940}
+.cabinet{border:1px solid #917658;background:#f6ecd9;position:relative;display:flex;flex-direction:column;width:100%;min-width:0;padding:6px 7px 0;box-shadow:inset 0 0 0 2px #fff7e6,inset 0 0 0 3px #c8ae88,0 6px 9px -6px #694e354d;border-radius:2px}
+.cabinet:before,.cabinet:after{content:"";position:absolute;left:-4px;right:-4px;height:5px;border:1px solid #917658;border-radius:2px;background:linear-gradient(#fef4da,#d8bb92 85%,#ab8861)}
+.cabinet:before{top:-4px}
+.cabinet:after{bottom:-4px}
+.cabinet-art{width:100%;height:112px;display:flex;align-items:flex-end;justify-content:center;gap:1px;padding:0 5%;border:1px solid #ac9071;border-bottom:4px double #a88b67;box-shadow:inset 0 5px 14px #89643724,inset 0 -4px 6px #63492912;background:linear-gradient(0deg,#ecdcc1 0 5px,#f9efd9 6px,#fff9eb 57%,#f3ead8);overflow:hidden}
+.folio{display:block;position:relative;height:var(--h);flex:0 1 var(--w);background:linear-gradient(90deg,#28211330,transparent 10%,#fff5 17%,transparent 26%,transparent 85%,#32210e26),repeating-linear-gradient(0deg,transparent 0 2px,#fff1 2px 3px),var(--cloth);border:1px solid #513f2f44;border-radius:2px 2px 0 0;box-shadow:1px 0 2px #3b291720}
+.folio:before,.folio:after{content:"";position:absolute;left:0;right:0;top:8%;height:4px;border-block:1px solid #eed7a4cc}
+.folio:after{top:auto;bottom:7%}
+.folio.slip:before{height:37%;left:26%;right:26%;top:11%;border:1px solid #ead7af;background:repeating-linear-gradient(#f5e7c9 0 4px,#977f6270 4px 5px),#f5e7c9}
+.folio.lean{transform-origin:bottom;transform:rotate(-13deg);margin:0 3% 0 7%}
+.folio.front{display:grid;place-items:center;flex-basis:17%;border-radius:2px 4px 2px 1px;background:linear-gradient(90deg,#26190644,transparent 6%,#fbe6b84d 8%,transparent 10%),var(--cloth);box-shadow:inset 0 0 0 4px var(--cloth),inset 0 0 0 5px #e7cd9682}
+.folio.front:before,.folio.front:after{display:none}
+.folio .camellia{width:68%;color:#f1d6a2}
+.stack{width:23%;margin:0 1% 0 4%;display:grid;justify-items:center;gap:1px}
+.stack i{height:13px;width:100%;border:2px solid var(--cloth);border-right:0;border-left-width:6px;border-radius:3px 0 0 3px;background:repeating-linear-gradient(#fff3dc 0 2px,#ddc7a5 2px 3px)}
+.stack i:nth-child(2){width:91%;margin-left:5%}
+.stack i:first-child{width:84%;margin-right:8%}
+.cabinet-label{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin:auto 0;padding:14px 38px;min-height:60px;min-width:0;width:100%}
+.cabinet-label strong{font:600 clamp(18px,1.6vw,23px)/1.35 var(--serif);letter-spacing:.1em;overflow-wrap:anywhere}
+.cabinet-label small{font:14px/1.5 var(--serif);color:#725e48}
+.cabinet:hover,.cabinet:focus-visible{background:#fff4dc;border-color:#705637}
+.cabinet:hover .front,.cabinet:focus-visible .front{translate:0 -4px}
+@media(prefers-reduced-motion:no-preference){.front{transition:translate .22s ease-out}}
+@media(max-width:980px){#cabinets{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 14px}}
+@media(max-width:610px){
+ #cabinets{gap:18px 9px}
+ .cabinet{padding:5px 5px 0}
+ .cabinet-art{height:82px;padding:0 2%}
+ .folio.front{flex-basis:23%}
+ .folio.lean{margin-left:11%}
+ .stack{display:none}
+ .cabinet-label{padding:10px 27px 10px 8px;flex-direction:column;gap:3px}
+ .cabinet-label strong{font-size:17px}.cabinet-label small{font-size:12px}
+ #cabinets .more{right:4px;bottom:16px;width:30px;font-size:19px}
+ #cabinet-path{margin:15px 0 0}
+ .section-head .tools{flex-wrap:wrap}
+}
+@media(max-width:340px){#cabinets{grid-template-columns:1fr}}
 </style>
 
 
@@ -1243,7 +1294,10 @@ GT2XDApYUU0mRLLz6VGUOMpCc/RXa6KxLNx55sC5v4wJd/NpxGDXz+7OEiAOlgDDjwrcUU03rJnj+4YF
 ROAAAAAAR6FOvBSX1k5I2Hom6RUu+wZxYxNmmkkxIa9pIAwOkv420jG8rve6A3kw76z484BjTLKOC12S9t7ejugY0yyidpAWJmeQRELi31RR609ZSWhZ9EVhBkpL3EgmZO7FHyvWGM55bkEzJ3Ng+N002XIAAA=="><div class="flakes"><i style="--x:8%;--d:3px;--t:14s;--delay:-0.0s"></i><i style="--x:55%;--d:4px;--t:15s;--delay:-3.7s"></i><i style="--x:3%;--d:5px;--t:16s;--delay:-7.4s"></i><i style="--x:50%;--d:6px;--t:17s;--delay:-11.1s"></i><i style="--x:97%;--d:3px;--t:18s;--delay:-14.8s"></i><i style="--x:45%;--d:4px;--t:19s;--delay:-2.6s"></i><i style="--x:92%;--d:5px;--t:20s;--delay:-6.3s"></i><i style="--x:40%;--d:6px;--t:14s;--delay:-10.0s"></i><i style="--x:87%;--d:3px;--t:15s;--delay:-13.7s"></i><i style="--x:35%;--d:4px;--t:16s;--delay:-1.4s"></i><i style="--x:82%;--d:5px;--t:17s;--delay:-5.1s"></i><i style="--x:30%;--d:6px;--t:18s;--delay:-8.8s"></i><i style="--x:77%;--d:3px;--t:19s;--delay:-12.5s"></i><i style="--x:25%;--d:4px;--t:20s;--delay:-0.2s"></i><i style="--x:72%;--d:5px;--t:14s;--delay:-3.9s"></i><i style="--x:20%;--d:6px;--t:15s;--delay:-7.6s"></i><i style="--x:67%;--d:3px;--t:16s;--delay:-11.4s"></i><i style="--x:15%;--d:4px;--t:17s;--delay:-15.1s"></i></div></div>
  </section>
  <section class="collection" aria-labelledby="heading">
-  <div class="section-head"><div><button id="back" class="quiet" hidden>返回分類</button><h2 id="heading">藏書分類</h2></div><div class="tools"><button id="open-bin" class="outline" disabled>回收站</button><button id="rename-category" class="outline" hidden>重新命名</button><button id="add-category" class="outline">＋ 新增分類</button></div></div>
+  <nav id="cabinet-path" aria-label="書櫃路徑" hidden></nav>
+  <div class="section-head"><div><button id="back" class="quiet" hidden>返回上層</button><h2 id="heading">藏書櫃</h2></div><div class="tools"><button id="open-bin" class="outline" disabled>回收站</button><button id="rename-category" class="outline" hidden>改名或移動</button><button id="add-category" class="outline">＋ 新增書櫃</button></div></div>
+  <div id="cabinets" class="grid"></div>
+  <h3 id="book-group" hidden>櫃中藏書</h3>
   <div id="grid" class="grid"></div>
   <p id="status" role="status"></p>
  </section>
@@ -1258,19 +1312,19 @@ ROAAAAAAR6FOvBSX1k5I2Hom6RUu+wZxYxNmmkkxIa9pIAwOkv420jG8rve6A3kw76z484BjTLKOC12S
   <h2 id="backup-title">備份與還原</h2>
   <p>請建立或選取名為「海榴書房」的專用資料夾。授權後，匯入書籍或返回書架時，網站會自動將備份寫入這個資料夾。</p>
   <p>如需雲端備份，請將資料夾放在自己的雲端硬碟同步目錄內，或在雲端硬碟應用程式中設定自動備份。請在該程式中確認上傳狀態。</p>
-  <p>備份包含書籍全文、修改稿、排版、回收站、分類及閱讀進度，未加密，請勿分享。</p>
+  <p>備份包含書籍全文、修改稿、排版、回收站、書櫃及閱讀進度，未加密，請勿分享。</p>
   <div class="dialog-actions"><button id="backup-connect" class="primary">連接資料夾</button><button id="backup-now" class="outline" hidden>立即備份</button><button id="backup-stop" class="outline" hidden>停止寫入</button></div>
   <p id="backup-state" role="status"></p>
   <hr><button id="backup-download" class="outline">下載備份檔</button>
   <label>選取本機或雲端硬碟中的 JSON 備份檔還原<input type="file" id="backup-input" accept=".json,application/json"></label>
   <label style="display:flex;align-items:center"><input style="width:auto" type="checkbox" id="use-positions">用備份的進度、最近閱讀及字號覆蓋本機設定</label>
   <label style="display:flex;align-items:center"><input type="checkbox" id="use-edits" style="width:auto">套用相同書籍的備份書名、作者、修改稿及排版，並還原預設排版（保留本機原文）</label>
-  <label id="shelf-option" class="tick" style="display:flex;align-items:center" hidden><input id="use-shelf" type="checkbox" style="width:auto">還原備份的分類與回收站狀態，保留本機獨有的書籍</label>
+  <label id="shelf-option" class="tick" style="display:flex;align-items:center" hidden><input id="use-shelf" type="checkbox" style="width:auto">還原備份的書櫃與回收站狀態，保留本機獨有的書籍</label>
   <p id="backup-preview" role="status"></p>
   <div class="dialog-actions"><button class="outline" data-close>關閉</button><button id="backup-restore" class="primary" hidden>確認合併</button></div>
 </dialog>
-<dialog id="import-dialog"><form id="import-form"><h2>匯入本地書籍</h2><p>可一次匯入 EPUB、TXT 和 Markdown。EPUB 只擷取章節與文字，不保留圖片及原版面，不支援 DRM 加密書。</p><label>作者（留空自動讀取 EPUB 署名，填寫則套用至全部）<input id="import-author" maxlength="160" placeholder="可留空"></label><label>分類<select id="destination"></select></label><label>本地檔案<input required id="files" type="file" accept=".epub,application/epub+zip,.txt,.md,text/plain,text/markdown" multiple></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit">匯入</button></div><p id="import-status" role="status"></p></form></dialog>
-<dialog id="category-dialog"><form id="category-form"><h2 id="category-title">新增分類</h2><label>分類名稱<input id="category-name" required maxlength="32" placeholder="例如：旅行筆記"></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit" id="category-submit">新增</button></div><p id="category-status" role="status"></p></form></dialog>
+<dialog id="import-dialog"><form id="import-form"><h2>匯入本地書籍</h2><p>可一次匯入 EPUB、TXT 和 Markdown。EPUB 只擷取章節與文字，不保留圖片及原版面，不支援 DRM 加密書。</p><label>作者（留空自動讀取 EPUB 署名，填寫則套用至全部）<input id="import-author" maxlength="160" placeholder="可留空"></label><label>書櫃<select id="destination"></select></label><label>本地檔案<input required id="files" type="file" accept=".epub,application/epub+zip,.txt,.md,text/plain,text/markdown" multiple></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit">匯入</button></div><p id="import-status" role="status"></p></form></dialog>
+<dialog id="category-dialog"><form id="category-form"><h2 id="category-title">新增書櫃</h2><label>書櫃名稱<input id="category-name" required maxlength="32" placeholder="例如：旅行筆記"></label><label>放置位置<select id="cabinet-parent"></select></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit" id="category-submit">新增</button></div><p id="category-status" role="status"></p></form></dialog>
 <style>
 .book-fields label>span{display:flex;align-items:center;gap:10px}
 .book-fields input{min-width:0;flex:1}
@@ -1439,7 +1493,82 @@ async function migrateBooks(connection) {
   });
 }
 let books = samples.map(b=>({...b}));
-let categories = setting('jj-categories', defaults);
+// Flat names remain unchanged. Only children carry a path separator.
+const divider='\u001f';
+const leaf=key=>key.split(divider).at(-1);
+const parentOf=key=>key?.includes(divider)?key.slice(0,key.lastIndexOf(divider)):null;
+const fullName=key=>key.split(divider).join(' › ');
+const within=(key,root)=>key===root||key.startsWith(root+divider);
+function completePaths(keys){
+  const set=new Set();
+  for(const key of keys){
+    let path='';
+    for(const part of key.split(divider)){
+      path=path?path+divider+part:part;
+      set.add(path);
+    }
+  }
+  return [...set];
+}
+function cabinetCard(key,i,active){
+  const title=leaf(key),total=active.filter(b=>within(b.category,key)).length;
+  const children=categories.filter(c=>parentOf(c)===key).length;
+  const detail=total+' 本'+(children?' · '+children+' 子櫃':'');
+  const btn=document.createElement('button');
+  btn.className='cabinet';
+  btn.onclick=()=>showCategory(key);
+  const art=document.createElement('span');
+  art.className='cabinet-art';
+  art.setAttribute('aria-hidden','true');
+  const tones=['#486357','#ae604c','#637682','#98764b','#78675f','#678074','#aa8d61','#465766'];
+  const cloth=n=>tones[(i*3+n)%tones.length];
+  function spine(n,h,w,kind=''){
+    const el=document.createElement('span');
+    el.className='folio '+kind;
+    el.style.setProperty('--cloth',cloth(n));
+    el.style.setProperty('--h',h+'%');
+    el.style.setProperty('--w',w+'%');
+    if(kind==='front')el.append(document.querySelector('.seal .camellia').cloneNode(true));
+    art.append(el);
+  }
+  function pile(){
+    const stack=document.createElement('span');
+    stack.className='stack';
+    for(const n of [5,2,0]){
+      const edge=document.createElement('i');
+      edge.style.setProperty('--cloth',cloth(n));stack.append(edge);
+    }
+    art.append(stack);
+  }
+  function volumes(){
+    spine(2,61+i%3*6,6,'slip');spine(3,75,5);spine(0,79,7,'slip');
+    spine(4,66,4);spine(6,67,4);
+  }
+  function seal(){spine(1,84,17,'front');spine(7,72,6);spine(5,74,6,'slip');}
+  if(i%3===0){volumes();spine(7,64,6,'lean');seal();pile();}
+  else if(i%3===1){pile();seal();spine(3,65,6,'lean');volumes();}
+  else{seal();volumes();spine(1,70,6,'lean');pile();}
+  const label=document.createElement('span'),name=document.createElement('strong'),info=document.createElement('small');
+  label.className='cabinet-label';name.textContent=title;info.textContent=detail;
+  label.append(name,info);btn.append(art,label);
+  return managedTile(btn,title,()=>manageCategory(key));
+}
+function drawPath(){
+  const bar=$('cabinet-path');
+  bar.hidden=currentCategory===null;bar.replaceChildren();
+  if(bar.hidden)return;
+  const path=[];
+  for(let c=parentOf(currentCategory);c!==null;c=parentOf(c))path.unshift(c);
+  for(const c of [null,...path]){
+    const link=actionButton(c===null?'全部書櫃':leaf(c),()=>showCategory(c));
+    link.className='quiet';
+    const separator=document.createElement('span');
+    separator.textContent='›';
+    bar.append(link,separator);
+  }
+  bar.append(leaf(currentCategory));
+}
+let categories = completePaths(setting('jj-categories', defaults));
 let progress = setting('jj-progress', {});
 let latest = setting('jj-latest', '');
 let currentCategory = null;
@@ -1849,7 +1978,7 @@ function epub(b){
   return pack([['mimetype','application/epub+zip'],['META-INF/container.xml','<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],['book.opf',opf],['book.xhtml',html],['nav.xhtml','<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>目錄</title></head><body><nav epub:type="toc"><h1>目錄</h1><ol>'+nav+'</ol></nav></body></html>']]);
 }
 function bookArchive(b){
-  return {format:'camellia-hill-v2',date:new Date().toISOString(),books:[b],categories:[b.category],progress:{[b.id]:progress[b.id]||0},latest:b.id,size:b.layout.size};
+  return {format:'camellia-hill-v2',date:new Date().toISOString(),books:[b],categories:completePaths([b.category]),progress:{[b.id]:progress[b.id]||0},latest:b.id,size:b.layout.size};
 }
 for(const kind of ['EPUB','列印 PDF','JSON','HTML','TXT']){
   const button=document.createElement('button');
@@ -1956,11 +2085,12 @@ $('backup-download').onclick = async () => {
 };
 function readArchive(data) {
   const validText = s => typeof s === 'string' && s.trim().length > 0;
-  if (!['camellia-hill-v1','camellia-hill-v2'].includes(data.format) || !Array.isArray(data.books) || !Array.isArray(data.categories) || !data.categories.every(validText) || !Number.isFinite(Date.parse(data.date)) || !data.progress || typeof data.progress !== 'object') throw Error();
+  const validPath=s=>validText(s)&&s.length<=4096&&s.split(divider).every(validText);
+  if (!['camellia-hill-v1','camellia-hill-v2'].includes(data.format) || !Array.isArray(data.books) || !Array.isArray(data.categories) || !data.categories.every(validPath) || !Number.isFinite(Date.parse(data.date)) || !data.progress || typeof data.progress !== 'object') throw Error();
   const seen = new Set();
   const records = data.books.map(({id,title,author,category,content,layout,edited,runs,align,deletedAt}) => {
     const sample=samples.find(b=>b.id===id);
-    if(typeof id!=='string'||(!sample&&!/^[a-f0-9-]{36}$/i.test(id))||seen.has(id)||typeof title!=='string'||(author!==undefined&&typeof author!=='string')||![category,content].every(validText))throw Error();
+    if(typeof id!=='string'||(!sample&&!/^[a-f0-9-]{36}$/i.test(id))||seen.has(id)||typeof title!=='string'||(author!==undefined&&typeof author!=='string')||!validPath(category)||!validText(content))throw Error();
     seen.add(id);
     const book=sample?{...sample,title,category}:{id,title,category,content};
     if(author!==undefined)book.author=author.trim();
@@ -2041,7 +2171,7 @@ restoreButton.onclick = async () => {
     for(const b of updates)Object.assign(existing.get(b.id),b);
     if($('use-edits').checked && archive.defaults){defaultLayout=archive.defaults;save('hill-layout',defaultLayout);}
     books.push(...additions);
-    categories = [...new Set([...(originalShelf?[]:categories),...archive.categories,...books.map(book=>book.category)])];
+    categories = completePaths([...(originalShelf?[]:categories),...archive.categories,...books.map(book=>book.category)]);
     save('jj-categories', categories);
     if ($('use-positions').checked) {
       progress = {...progress,...archive.positions};
@@ -2137,8 +2267,8 @@ async function updateBook(book,fields){
 }
 function chooseDestination(names){
   const select=document.createElement('select');
-  select.setAttribute('aria-label','移至分類');
-  for(const name of names)select.append(new Option(name,name));
+  select.setAttribute('aria-label','移至書櫃');
+  for(const name of names)select.append(new Option(fullName(name),name));
   return select;
 }
 function manageBook(book){
@@ -2146,9 +2276,9 @@ function manageBook(book){
   const other=categories.filter(name=>name!==book.category);
   if(other.length){
     const target=chooseDestination(other);
-    actions.push(target,actionButton('移動分類',()=>changeShelf(async()=>{
+    actions.push(target,actionButton('移至書櫃',()=>changeShelf(async()=>{
       await updateBook(book,{category:target.value});
-      return '已移到「'+book.category+'」。';
+      return '已移到「'+fullName(book.category)+'」。';
     })));
   }
   actions.push(actionButton(isSample(book)?'隱藏試讀':'移至回收站',()=>changeShelf(async()=>{
@@ -2158,25 +2288,29 @@ function manageBook(book){
   manage(byline(book),'移出書架後仍保留正文、排版與閱讀進度。',actions);
 }
 function manageCategory(name){
-  const rename=actionButton('重新命名',()=>openCategoryForm(name));
+  const rename=actionButton('重新命名或移動',()=>openCategoryForm(name));
   const other=categories.filter(c=>c!==name);
   const members=books.filter(b=>b.category===name);
+  if(categories.some(c=>parentOf(c)===name)){
+    manage(leaf(name),'這座書櫃內還有子櫃。請先移出或整理子櫃，再刪除書櫃。',[rename]);
+    return;
+  }
   if(!other.length){
-    manage(name,'可以修改名稱。書架至少需要保留一個分類。',[rename]);
+    manage(leaf(name),'可以修改名稱。書房至少需要保留一個書櫃。',[rename]);
     return;
   }
   const target=chooseDestination(other);
-  target.value=other.includes('其他')?'其他':other[0];
-  const remove=actionButton('刪除分類',()=>changeShelf(async()=>{
+  target.value=parentOf(name)??(other.includes('其他')?'其他':other[0]);
+  const remove=actionButton('刪除書櫃',()=>changeShelf(async()=>{
     const destination=target.value;
     const edits=members.map(b=>({...b,category:destination}));
     if(edits.length)await storeBooks(edits);
     for(const book of members)book.category=destination;
     categories=other;
     save('jj-categories',categories);
-    return '已刪除「'+name+'」分類。'+(members.length?'書籍已移至「'+destination+'」。':'');
+    return '已刪除「'+leaf(name)+'」書櫃。'+(members.length?'書籍已移至「'+fullName(destination)+'」。':'');
   }),true);
-  manage(name,members.length?'刪除分類後，以下分類將接收其中的 '+members.length+' 本書（含回收站與試讀），不會刪除書籍。':'確定刪除此空分類？',members.length?[target,rename,remove]:[rename,remove]);
+  manage(leaf(name),members.length?'刪除書櫃後，以下書櫃將接收其中的 '+members.length+' 本書（含回收站與試讀），不會刪除書籍。':'確定刪除此空書櫃？',members.length?[target,rename,remove]:[rename,remove]);
 }
 async function purgeBooks(items){
   const victims=items.filter(b=>b.deletedAt&&!isSample(b));
@@ -2214,10 +2348,10 @@ function drawBin(){
   if(!removed.length)list.textContent='回收站是空的。';
   for(const book of removed){
     const row=document.createElement('div'),label=document.createElement('span');
-    label.textContent=byline(book)+' · '+book.category+(isSample(book)?'（隱藏的試讀）':'');
+    label.textContent=byline(book)+' · '+fullName(book.category)+(isSample(book)?'（隱藏的試讀）':'');
     row.append(label,actionButton('還原',()=>changeShelf(async()=>{
       await updateBook(book,{deletedAt:null});
-      return '已還原至「'+book.category+'」。';
+      return '已還原至「'+fullName(book.category)+'」。';
     })));
     if(!isSample(book))row.append(actionButton('永久刪除',()=>purgeBooks([book]),true));
     list.append(row);
@@ -2232,25 +2366,30 @@ function renderLibrary() {
   $('open-bin').textContent=count?'回收站（'+count+'）':'回收站';
   $('hero').hidden = currentCategory !== null;
   $('back').hidden = currentCategory === null;
-  $('heading').textContent = currentCategory ?? '藏書分類';
-  $('add-category').hidden = currentCategory !== null;
+  drawPath();
+  $('heading').textContent=currentCategory===null?'藏書櫃':leaf(currentCategory);
+  $('add-category').textContent=currentCategory===null?'＋ 新增書櫃':'＋ 新增子書櫃';
   $('rename-category').hidden = currentCategory === null;
   $('rename-category').disabled = !shelfReady;
   const recentBook = active.find(book => book.id === latest);
   $('recent').hidden = !recentBook;
   if (recentBook) {
     $('recent').textContent = '繼續閱讀 · ' + byline(recentBook);
-    $('recent').onclick = () => openBook(recentBook);
+    $('recent').onclick = () => {currentCategory=recentBook.category;openBook(recentBook);};
   }
   const grid = $('grid');
-  const cards = currentCategory === null
-    ? categories.map((name,i)=>managedTile(tile(name,active.filter(b=>b.category===name).length+' 本',colors[i%colors.length],()=>showCategory(name)),name,()=>manageCategory(name)))
-    : active.filter(b=>b.category===currentCategory).map(book=>managedTile(tile(titleOf(book),isSample(book)?[book.author,'試讀'].filter(Boolean).join(' · '):(book.author||'本地藏書'),colors[categories.indexOf(currentCategory)%colors.length],()=>openBook(book)),byline(book),()=>manageBook(book)));
+  const sub=categories.filter(c=>parentOf(c)===currentCategory);
+  $('cabinets').replaceChildren(...sub.map((key,i)=>cabinetCard(key,i,active)));
+  $('cabinets').hidden=!sub.length;
+  const direct=active.filter(b=>b.category===currentCategory);
+  const cards=direct.map((book,i)=>managedTile(tile(titleOf(book),isSample(book)?[book.author,'試讀'].filter(Boolean).join(' · '):(book.author||'本地藏書'),colors[(categories.indexOf(currentCategory)+i)%colors.length],()=>openBook(book)),byline(book),()=>manageBook(book)));
+  $('book-group').hidden=!sub.length||!cards.length;
+  grid.hidden=!cards.length&&!!sub.length;
   grid.replaceChildren(...cards);
-  if (!cards.length) {
+  if (!cards.length&&!sub.length) {
     const empty = document.createElement('div');
     empty.className = 'empty';
-    empty.textContent = '這個分類還沒有書。';
+    empty.textContent = '這個書櫃還沒有書。';
     const button = document.createElement('button');
     button.className = 'outline';
     button.textContent = '匯入書籍';
@@ -2276,7 +2415,7 @@ function openImport() {
   $('import-dialog').importJob=null;
   $('import-form').reset();
   $('import-status').textContent = '';
-  $('destination').replaceChildren(...categories.map(name => new Option(name, name)));
+  $('destination').replaceChildren(...categories.map(name => new Option(fullName(name), name)));
   $('destination').value = currentCategory ?? categories[0];
   $('import-dialog').showModal();
 }
@@ -2465,11 +2604,14 @@ function openCategoryForm(oldName=null){
   if($('manage').open)$('manage').close();
   categoryBeingEdited=oldName;
   const editing=oldName!==null;
-  $('category-title').textContent=editing?'重新命名分類':'新增分類';
+  $('category-title').textContent=editing?'重新命名或移動書櫃':(currentCategory?'新增子書櫃':'新增書櫃');
+  const parent=$('cabinet-parent');
+  parent.replaceChildren(new Option('最上層',''),...categories.filter(c=>!editing||!within(c,oldName)).map(c=>new Option(fullName(c),c)));
+  parent.value=(editing?parentOf(oldName):currentCategory)??'';
   $('category-submit').textContent=editing?'儲存':'新增';
   $('category-status').textContent='';
   const field=$('category-name');
-  field.value=oldName??'';
+  field.value=editing?leaf(oldName):'';
   $('category-dialog').showModal();
   field.focus();field.select();
 }
@@ -2479,41 +2621,51 @@ $('category-form').onsubmit=async event=>{
   if(changingShelf)return;
   const old=categoryBeingEdited,editing=old!==null;
   const raw=$('category-name').value.trim();
-  const name=raw===old?raw:traditional(raw);
+  const parent=$('cabinet-parent').value;
+  const label=editing&&raw===leaf(old)?raw:traditional(raw);
+  if(!label||label.includes(divider)){
+    $('category-status').textContent='請輸入有效的書櫃名稱。';return;
+  }
+  if(parent&&(!categories.includes(parent)||(editing&&within(parent,old)))){
+    $('category-status').textContent='請選擇其他位置。';return;
+  }
+  const name=parent?parent+divider+label:label;
   const dialog=$('category-dialog');
   if(name===old){dialog.close();return;}
   if(!name||categories.includes(name)){
-    $('category-status').textContent=name?'這個分類已存在。':'請輸入分類名稱。';
+    $('category-status').textContent=name?'同一層已有同名書櫃。':'請輸入書櫃名稱。';
     return;
   }
   if(editing&&(!shelfReady||!categories.includes(old))){
     $('category-status').textContent='請重新整理書架後再試。';
     return;
   }
-  const next=editing?categories.map(c=>c===old?name:c):[...categories,name];
-  const members=editing?books.filter(b=>b.category===old):[];
+  const renameKey=key=>editing&&within(key,old)?name+key.slice(old.length):key;
+  const next=editing?categories.map(renameKey):[...categories,name];
+  if(next.some(c=>c.length>4096)){$('category-status').textContent='書櫃路徑太長。';return;}
+  const members=editing?books.filter(b=>within(b.category,old)):[];
   changingShelf=true;
   dialog.inert=true;
   try{
     const key='jj-categories';
     localStorage.setItem(key,JSON.stringify(next));
     try{
-      if(members.length)await storeBooks(members.map(b=>({...b,category:name})));
+      if(members.length)await storeBooks(members.map(b=>({...b,category:renameKey(b.category)})));
     }catch(err){
       localStorage.setItem(key,JSON.stringify(categories));
       throw err;
     }
-    for(const book of members)book.category=name;
+    for(const book of members)book.category=renameKey(book.category);
     categories=next;
     dialog.close();
     if(editing){
-      if(currentCategory===old)currentCategory=name;
+      if(currentCategory!==null)currentCategory=renameKey(currentCategory);
       renderLibrary();
-      $('status').textContent='已將「'+old+'」改名為「'+name+'」。';
+      $('status').textContent='已儲存書櫃「'+fullName(name)+'」。';
     }else showCategory(name);
     queueBackup();
   }catch{
-    $('category-status').textContent='無法儲存分類，請檢查瀏覽器的儲存空間後再試。';
+    $('category-status').textContent='無法儲存書櫃，請檢查瀏覽器的儲存空間後再試。';
   }finally{dialog.inert=false;changingShelf=false;}
 };
 
@@ -2594,7 +2746,8 @@ $('next').onclick = () => turn(1);
 $('prev').onclick = () => turn(-1);
 $('larger').onclick = () => resizeText(2);
 $('smaller').onclick = () => resizeText(-2);
-$('home').onclick = $('back').onclick = () => showCategory(null);
+$('home').onclick=()=>showCategory(null);
+$('back').onclick=()=>showCategory(parentOf(currentCategory));
 $('leave').onclick = () => showCategory(currentCategory);
 $('import').onclick = openImport;
 $('add-category').onclick=()=>openCategoryForm();
@@ -2609,7 +2762,7 @@ storedBooks().then(stored => {
     const local=books.find(b=>b.id===record.id);
     if(local)Object.assign(local,record);else books.push(record);
   }
-  categories = [...new Set([...categories, ...stored.map(book => book.category)])];
+  categories = completePaths([...categories,...stored.map(book=>book.category)]);
   renderLibrary();
   setupBackup();
 }).catch(() => { $('status').textContent = '此瀏覽器目前無法存取本地書庫，仍可開啟試讀。'; });
