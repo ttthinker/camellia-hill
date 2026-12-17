@@ -372,6 +372,10 @@ dialog input,dialog select,#manuscript,#toc,.night dialog input,.night dialog se
 }
 @media(max-width:370px){.brand{font-size:17px;letter-spacing:0;gap:4px}#import{font-size:12px;padding:7px 5px}}
 
+#options #flow-label{display:flex;align-items:center;gap:12px;white-space:nowrap}
+#options #flow{flex:1;padding:5px 8px}
+#reader[data-flow="英文橫排"] .pagination{flex-direction:row-reverse}
+#prose[lang="en"] h2:before,#draft[lang="en"] h2:before{display:none}
 </style>
 </head>
 <body>
@@ -411,7 +415,7 @@ dialog input,dialog select,#manuscript,#toc,.night dialog input,.night dialog se
   <p id="backup-preview" role="status"></p>
   <div class="dialog-actions"><button class="outline" data-close>關閉</button><button id="backup-restore" class="primary" hidden>確認合併</button></div>
 </dialog>
-<dialog id="import-dialog"><form id="import-form"><h2>匯入本地書籍</h2><p>可一次匯入 EPUB、TXT 和 Markdown。EPUB 只擷取章節與文字，不保留圖片及原版面，不支援 DRM 加密書。</p><label>作者（留空自動讀取 EPUB 署名，填寫則套用至全部）<input id="import-author" maxlength="160" placeholder="可留空"></label><label>書櫃<select id="destination"></select></label><label>本地檔案<input required id="files" type="file" accept=".epub,application/epub+zip,.txt,.md,text/plain,text/markdown" multiple></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit">匯入</button></div><p id="import-status" role="status"></p></form></dialog>
+<dialog id="import-dialog"><form id="import-form"><h2>匯入本地書籍</h2><p>可一次匯入 EPUB、TXT 和 Markdown。EPUB 只擷取章節與文字，不保留圖片及原版面，不支援 DRM 加密書。</p><label>作者（留空自動讀取 EPUB 署名，填寫則套用至全部）<input id="import-author" maxlength="160" placeholder="可留空"></label><label>書櫃<select id="destination"></select></label><label>匯入排版<select id="import-flow"><option value="auto">自動辨識英文，其他沿用預設</option><option>英文橫排</option><option>直排</option><option>橫排</option><option value="default">全部沿用預設</option></select></label><label>本地檔案<input required id="files" type="file" accept=".epub,application/epub+zip,.txt,.md,text/plain,text/markdown" multiple></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit">匯入</button></div><p id="import-status" role="status"></p></form></dialog>
 <dialog id="category-dialog"><form id="category-form"><h2 id="category-title">新增書櫃</h2><label>書櫃名稱<input id="category-name" required maxlength="32" placeholder="例如：旅行筆記"></label><label>放置位置<select id="cabinet-parent"></select></label><div class="dialog-actions"><button type="button" class="outline" data-close>取消</button><button class="primary" type="submit" id="category-submit">新增</button></div><p id="category-status" role="status"></p></form></dialog>
 <style>
 .book-fields label>span{display:flex;align-items:center;gap:10px}
@@ -465,10 +469,11 @@ dialog input,dialog select,#manuscript,#toc,.night dialog input,.night dialog se
     <div class="sheet-tools"><button id="sheet-prev" class="outline">上一頁</button>
     <input type="number" id="sheet-no" min="1" aria-label="跳至頁碼"><span id="sheet-count"></span>
     <button id="sheet-next" class="outline">下一頁</button></div>
-    <div class="sheet-tools"><select id="local-face" aria-label="選取文字的字體"><option>楷體</option><option>宋體</option><option>游明朝</option><option>黑體</option><option value="">跟隨全書</option></select>
+    <div class="sheet-tools"><select id="local-face" aria-label="選取文字的字體"><option>楷體</option><option>宋體</option><option>游明朝</option><option>黑體</option><option>Georgia</option><option>Times New Roman</option><option value="">跟隨全書</option></select>
     <button id="apply-font" class="primary">套用至選字</button></div>
     <div class="sheet-tools"><select id="local-size" aria-label="選取文字的字號"><option value="12">12 px</option><option value="13">13 px</option><option value="14">14 px</option><option value="15">15 px</option><option value="16">16 px</option><option value="17">17 px</option><option value="18">18 px</option><option value="19">19 px</option><option value="20">20 px</option><option value="21">21 px</option><option value="22">22 px</option><option value="23">23 px</option><option value="24">24 px</option><option value="25">25 px</option><option value="26">26 px</option><option value="27">27 px</option><option value="28">28 px</option><option value="29">29 px</option><option value="30" selected>30 px</option><option value="31">31 px</option><option value="32">32 px</option><option value="33">33 px</option><option value="34">34 px</option><option value="35">35 px</option><option value="36">36 px</option><option value="37">37 px</option><option value="38">38 px</option><option value="39">39 px</option><option value="40">40 px</option><option value="41">41 px</option><option value="42">42 px</option><option value="43">43 px</option><option value="44">44 px</option><option value="45">45 px</option><option value="46">46 px</option><option value="47">47 px</option><option value="48">48 px</option><option value="">跟隨全書</option></select>
     <button id="apply-size" class="primary">套用選字字號</button></div>
+    <label id="flow-label">本書排版<select id="flow"><option>直排</option><option>橫排</option><option>英文橫排</option></select></label>
     <div id="global-size"></div>
     <button class="outline" type="button" id="paper-view">預覽原紙色</button>
     <div class="sheet-tools" aria-label="段落對齊"><button class="outline" id="align-start">靠前</button><button class="outline" id="align-center">居中</button><button class="outline" id="align-end">靠後</button><button class="outline" id="align-justify">兩端對齊</button><button class="quiet" id="align-auto">預設</button></div>
@@ -480,9 +485,9 @@ dialog input,dialog select,#manuscript,#toc,.night dialog input,.night dialog se
     <label>書名<span><input id="ename" maxlength="200" placeholder="未命名書籍"><button type="button" class="quiet" data-erase="ename">清空書名</button></span></label>
     <label>作者<span><input id="eauthor" maxlength="160" placeholder="可留空"><button type="button" class="quiet" data-erase="eauthor">清空作者</button></span></label>
   </div>
-    <div class="tools"><label>全書字體<select id="face"><option>宋體</option><option>游明朝</option><option>楷體</option><option>黑體</option></select></label>
+    <div class="tools"><label>全書字體<select id="face"><option>宋體</option><option>游明朝</option><option>楷體</option><option>黑體</option><option>Georgia</option><option>Times New Roman</option></select></label>
     <label>紙張<select id="paper"><option>暖白</option><option>米黃</option><option>純白</option><option>夜間</option></select></label>
-    <label>方向<select id="flow"><option>直排</option><option>橫排</option></select></label></div>
+    </div>
     <div id="ranges"></div>
     <label class="tick"><input id="as-default" type="checkbox">也用作新匯入書籍的預設排版</label>
     <button id="revert" class="quiet">還原全書原文</button></details>
@@ -700,22 +705,110 @@ async function storeBooks(additions) {
   });
 }
 
-const faces={'宋體':'"Songti TC","Noto Serif CJK TC",serif','游明朝':'"Yu Mincho",YuMincho,serif','楷體':'KaiTi,"Kaiti TC",STKaiti,serif','黑體':'"PingFang TC",sans-serif'};
+const faces={'Georgia':'Georgia,"Times New Roman",serif','Times New Roman':'"Times New Roman",Times,serif','宋體':'"Songti TC","Noto Serif CJK TC",serif','游明朝':'"Yu Mincho",YuMincho,serif','楷體':'KaiTi,"Kaiti TC",STKaiti,serif','黑體':'"PingFang TC",sans-serif'};
 const papers={'暖白':'#fcfcf6','米黃':'#f4ead2','純白':'#ffffff','夜間':'#202825'};
 const scales={size:['字號',16,36,1,23],tracking:['字距',0,.4,.01,0],leading:['行距',1.2,2.6,.1,1.9],indent:['縮排',0,4,.5,2],gap:['段距',0,2,.1,0],top:['上邊',0,72,2,24],bottom:['下邊',0,72,2,24],left:['左邊',0,72,2,18],right:['右邊',0,72,2,18]};
 function layoutOf(v={}) {
   v=v||{};
-  const out={face:Object.hasOwn(faces,v.face)?String(v.face):'宋體',paper:Object.hasOwn(papers,v.paper)?String(v.paper):'暖白',flow:v.flow==='橫排'?'橫排':'直排'};
+  const out={face:Object.hasOwn(faces,v.face)?String(v.face):'宋體',paper:Object.hasOwn(papers,v.paper)?String(v.paper):'暖白',flow:v.flow==='英文橫排'?'英文橫排':v.flow==='橫排'?'橫排':'直排'};
   for(const [key,[,lo,hi,,d]] of Object.entries(scales)) out[key]=Number.isFinite(v[key])?Math.min(hi,Math.max(lo,v[key])):d;
   return out;
 }
 let defaultLayout=layoutOf(setting('hill-layout',{size})), look=defaultLayout;
 const isVertical=style=>style.flow==='直排';
 const headingLine=/^#{1,3}\s+(.+)/;
+const englishMode='英文橫排';
+const isEnglish=s=>s?.flow===englishMode;
+const bookLang=s=>isEnglish(s)?'en':'zh-Hant';
+function englishStyle(base){
+  return layoutOf({...base,flow:englishMode,face:'Georgia',leading:1.6,tracking:0,indent:0,gap:.6});
+}
+function englishText(record){
+  if(record.language)return /^en(?:[-_]|$)/i.test(record.language);
+  const sample=record.content.slice(0,12000);
+  const letters=(sample.match(/[a-z]/gi)||[]).length;
+  const all=(sample.match(/\p{L}/gu)||[]).length;
+  return letters>=12&&letters>=all*.85&&/\b(the|and|in|of|to|a|an|it|is|was|for|with|on|at|by|this|from|that|as|i|we|you|he|she|they|chapter|book|are|my|his|her|have|had|be|not|our|your)\b/i.test(sample);
+}
+function importStyle(record,choice){
+  if(choice===englishMode)return englishStyle(defaultLayout);
+  if(choice==='直排'||choice==='橫排')return layoutOf({...defaultLayout,flow:choice});
+  if(choice!=='default'&&englishText(record)&&!isEnglish(defaultLayout))return englishStyle(defaultLayout);
+  return {...defaultLayout};
+}
+function screenLayout(s){
+  if(!isEnglish(s))return s;
+  const extra=Math.max(0,Math.floor((page.clientWidth-s.left-s.right-s.size*34)/2));
+  return {...s,left:s.left+extra,right:s.right+extra};
+}
+// English pages break at word boundaries. Keep offsets in the original UTF-16 text.
+function englishPages(text,s,runs){
+  const width=Math.max(1,page.clientWidth-s.left-s.right);
+  const height=Math.max(1,page.clientHeight-s.top-s.bottom);
+  const pages=[0],cache=new Map();
+  const ctx=typeof CanvasRenderingContext2D==='undefined'?null:document.createElement('canvas').getContext('2d');
+  let rowStart=0,used=0,ri=0,offset=0,activeFont='';
+  function advance(c,face,size,bold){
+    const key=face+Number(bold)+c;
+    let em=cache.get(key);
+    if(em===undefined){
+      if(ctx){
+        const font=(bold?'bold ':'')+'100px '+faces[face];
+        if(font!==activeFont){ctx.font=font;activeFont=font;}
+        em=ctx.measureText(c).width/100;
+      }else em=/\s/.test(c) ? 0.3 : /[A-Za-z0-9]/.test(c) ? 0.55 : 1;
+      cache.set(key,em);
+    }
+    return (em+s.tracking)*size;
+  }
+  for(const line of text.split('\n')){
+    if(offset>=text.length)break;
+    const heading=headingLine.test(line.trim());
+    const base=s.size*(heading?1.25:1);
+    let x=heading?base*2.7:s.indent*base,tall=base;
+    rowStart=offset;
+    function finish(){
+      const h=tall*s.leading;
+      if(used&&used+h>height&&rowStart>pages.at(-1)){pages.push(rowStart);used=0;}
+      used+=h;
+    }
+    for(const match of line.matchAll(/\s+|\S+/gu)){
+      const token=match[0],space=/^\s/.test(token);
+      const start=offset+match.index;
+      let pos=start,span=0,maxSize=base;
+      for(const c of token){
+        while(ri<runs.length&&runs[ri][1]<=pos)ri++;
+        const run=runs[ri]?.[0]<=pos?runs[ri]:null;
+        const size=run?.[3]||base;
+        maxSize=Math.max(maxSize,size);
+        span+=advance(c,run?.[2]||s.face,size,heading);
+        pos+=c.length;
+      }
+      if(!space&&x+span>width&&start>rowStart){
+        finish();rowStart=start;x=0;tall=base;
+      }
+      if(!space&&span>width){
+        pos=start;
+        for(const c of token){
+          const delta=advance(c,s.face,maxSize,heading);
+          if(x+delta>width&&pos>rowStart&&delta>0){
+            finish();rowStart=pos;x=0;tall=base;
+          }
+          x+=delta;pos+=c.length;tall=Math.max(tall,maxSize);
+        }
+      }else{x+=span;tall=Math.max(tall,maxSize);}
+    }
+    finish();
+    used+=heading?base*.6:s.gap*s.size;
+    offset+=line.length+1;
+  }
+  return pages;
+}
 function typeStyle(s) {
   return 'writing-mode:'+(isVertical(s)?'vertical-rl':'horizontal-tb')+';direction:ltr;text-orientation:mixed;font:'+s.size+'px/'+s.leading+' '+faces[s.face]+';letter-spacing:'+s.tracking+'em;color:'+(s.paper==='夜間'?'#ece8db':'#29332e')+';background:'+papers[s.paper]+';white-space:pre-wrap;overflow-wrap:anywhere;padding:'+s.top+'px '+s.right+'px '+s.bottom+'px '+s.left+'px;';
 }
 function paginate(text,s,runs=[]){
+  if(isEnglish(s))return englishPages(text,screenLayout(s),runs);
   const vertical=isVertical(s),w=page.clientWidth-s.left-s.right,h=page.clientHeight-s.top-s.bottom;
   const measure=Math.max(1,Math.floor((vertical?h:w)/(s.size*(1+s.tracking))));
   const room=Math.max(1,Math.floor((vertical?w:h)/(s.size*s.leading)));
@@ -783,6 +876,8 @@ function pieces(line,pos,runs=[],put){
   if(!line)put('　');
 }
 function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
+  s=screenLayout(s);
+  body.lang=bookLang(s);
   const w=page.clientWidth,h=page.clientHeight,v=isVertical(s);
   box.style.background=papers[s.paper];
   body.style.cssText=typeStyle(s)+'position:absolute;left:0;top:0;transform-origin:0 0;'+(v?'height:'+h+'px;width:max-content;min-width:'+w+'px':'width:'+w+'px;height:max-content;min-height:'+h+'px');
@@ -803,7 +898,7 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
   const scale=Math.min(1,box.clientWidth/bw,box.clientHeight/bh);
   body.style.transform='translate('+((box.clientWidth-bw*scale)/2)+'px,'+((box.clientHeight-bh*scale)/2)+'px) scale('+scale+')';
 }
-function displayText(book){return book.edited ?? (book.traditional ? book.content : traditional(book.content));}
+function displayText(book){return book.edited ?? (book.traditional||isEnglish(book.layout) ? book.content : traditional(book.content));}
 const studio=$('studio'), manuscript=$('manuscript');
 let beforeDraft, previewTimer;
 for(const [key,[name,min,max,step]] of Object.entries(scales)){
@@ -949,6 +1044,8 @@ function loadSheet(n){
   firstParagraph=paragraph(draftText,cuts[sheet]);
   manuscript.value=buffer=draftText.slice(cuts[sheet],cuts[sheet+1]);
   manuscript.style.fontSize=$('range-size').value+'px';
+  manuscript.style.fontFamily=faces[$('face').value];
+  manuscript.lang=bookLang(readStyle());
   manuscript.scrollTop=0;
   $('sheet-no').value=sheet+1;$('sheet-no').max=cuts.length;
   $('sheet-count').textContent=' / '+cuts.length+' 頁';
@@ -981,7 +1078,13 @@ function styleSelection(property){
   manuscript.focus();refreshDraft();
 };
 function draftKey(){return JSON.stringify([$('ename').value,$('eauthor').value,draftText,fonts,align,readStyle(),$('as-default').checked]);}
+let previousType,previousFlow;
+function setTypography(style){
+  $('face').value=style.face;
+  for(const k of ['leading','tracking','indent','gap'])$('range-'+k).value=style[k];
+}
 $('edit').onclick=()=>{
+  previousType=null;previousFlow=look.flow;
   remember();
   $('ename').value=currentBook.title;
   $('eauthor').value=currentBook.author||'';
@@ -999,6 +1102,19 @@ $('edit').onclick=()=>{
 };
 manuscript.oncompositionend=()=>{pendingRange=null;studio.oninput({target:manuscript});};
 studio.oninput=e=>{
+  if(e.target===$('flow')){
+    const style=readStyle();
+    if(isEnglish(style)&&previousFlow!==englishMode){
+      previousType=style;
+      setTypography(englishStyle(style));
+    }else if(!isEnglish(style)&&previousFlow===englishMode){
+      setTypography(previousType||layoutOf(isEnglish(defaultLayout)?{}:defaultLayout));
+    }
+    previousFlow=style.flow;
+    $('repage').onclick();
+    return;
+  }
+  if(e.target===$('face'))manuscript.style.fontFamily=faces[$('face').value];
   if(e.target===$('range-size')){
     const style=readStyle();
     manuscript.style.fontSize=style.size+'px';
@@ -1059,7 +1175,8 @@ function publication(b){
     i++;
   });
   const css='html{writing-mode:'+(isVertical(s)?'vertical-rl':'horizontal-tb')+'}body{margin:0;'+typeStyle(s)+'}p{margin:0;margin-block-end:'+s.gap+'em;text-indent:'+s.indent+'em}h2{font-size:1.25em;break-after:avoid}@media print{body{color:black;background:white}}';
-  const head='<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-Hant" lang="zh-Hant"><head><meta charset="utf-8"/><title>'+xml(titleOf(b))+'</title><style>'+css+'</style></head>';
+  const lang=bookLang(s);
+  const head='<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="'+lang+'" lang="'+lang+'"><head><meta charset="utf-8"/><title>'+xml(titleOf(b))+'</title><style>'+css+'</style></head>';
   return {html:'<!DOCTYPE html>'+head+'<body><header style="margin-block-end:1.5em"><h1 style="font-size:1.5em;margin:0">'+xml(titleOf(b))+'</h1>'+(b.author?'<div>'+xml(b.author)+'</div>':'')+'</header>'+body+'</body></html>',nav:nav.join('')||'<li><a href="book.xhtml">'+xml(titleOf(b))+'</a></li>'};
 }
 // Uncompressed ZIP records. EPUB requires mimetype first and uncompressed.
@@ -1082,8 +1199,9 @@ function pack(entries){
 }
 function epub(b){
   const {html,nav}=publication(b);
-  const opf='<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:uuid:'+crypto.randomUUID()+'</dc:identifier><dc:title>'+xml(titleOf(b))+'</dc:title>'+(b.author?'<dc:creator>'+xml(b.author)+'</dc:creator>':'')+'<dc:language>zh-Hant</dc:language><meta property="dcterms:modified">'+new Date().toISOString().slice(0,19)+'Z</meta></metadata><manifest><item id="text" href="book.xhtml" media-type="application/xhtml+xml"/><item id="toc" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/></manifest><spine page-progression-direction="'+(isVertical(b.layout)?'rtl':'ltr')+'"><itemref idref="text"/></spine></package>';
-  return pack([['mimetype','application/epub+zip'],['META-INF/container.xml','<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],['book.opf',opf],['book.xhtml',html],['nav.xhtml','<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>目錄</title></head><body><nav epub:type="toc"><h1>目錄</h1><ol>'+nav+'</ol></nav></body></html>']]);
+  const tocName=isEnglish(b.layout)?'Contents':'目錄';
+  const opf='<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:uuid:'+crypto.randomUUID()+'</dc:identifier><dc:title>'+xml(titleOf(b))+'</dc:title>'+(b.author?'<dc:creator>'+xml(b.author)+'</dc:creator>':'')+'<dc:language>'+bookLang(b.layout)+'</dc:language><meta property="dcterms:modified">'+new Date().toISOString().slice(0,19)+'Z</meta></metadata><manifest><item id="text" href="book.xhtml" media-type="application/xhtml+xml"/><item id="toc" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/></manifest><spine page-progression-direction="'+(isVertical(b.layout)?'rtl':'ltr')+'"><itemref idref="text"/></spine></package>';
+  return pack([['mimetype','application/epub+zip'],['META-INF/container.xml','<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],['book.opf',opf],['book.xhtml',html],['nav.xhtml','<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>'+tocName+'</title></head><body><nav epub:type="toc"><h1>'+tocName+'</h1><ol>'+nav+'</ol></nav></body></html>']]);
 }
 function bookArchive(b){
   return {format:'camellia-hill-v2',date:new Date().toISOString(),books:[b],categories:completePaths([b.category]),progress:{[b.id]:progress[b.id]||0},latest:b.id,size:b.layout.size};
@@ -1675,7 +1793,7 @@ async function importEpub(file){
     chapters.push(text);
   }
   if(!chapters.length)throw new EpubError('找不到可編輯的正文，純圖片書無法匯入');
-  return {title,author,content:chapters.join('\n')};
+  return {title,author,language:names('language')[0]||'',content:chapters.join('\n')};
 }
 $('import-form').onsubmit = async event => {
   event.preventDefault();
@@ -1686,6 +1804,7 @@ $('import-form').onsubmit = async event => {
   const additions = [];
   const rejected = [];
   const files=Array.from($('files').files),author=$('import-author').value.trim();
+  const importChoice=$('import-flow').value;
   const dialog=$('import-dialog');
   const job=Symbol();
   dialog.importJob=job;
@@ -1697,7 +1816,7 @@ $('import-form').onsubmit = async event => {
       if(!isEpub&&!/\.(txt|md)$/i.test(file.name))throw new EpubError('格式不支援');
       const record=isEpub?await importEpub(file):{content:(await decode(file)).trim()};
       if(!record.content.trim()||record.content.includes('\u0000'))throw new EpubError('沒有可讀取的文字');
-      additions.push({id:crypto.randomUUID(),category:destination,author:author||record.author||'',layout:{...defaultLayout},
+      additions.push({id:crypto.randomUUID(),category:destination,author:author||record.author||'',layout:importStyle(record,importChoice),
         title:record.title||traditional(file.name.replace(/\.(epub|txt|md)$/i,'')),content:record.content});
     } catch(err){rejected.push(file.name+'（'+(err instanceof EpubError?err.message:'請檢查檔案格式或加密狀態')+'）');}
   }
@@ -1825,6 +1944,7 @@ function openBook(book,pos) {
   page.focus({preventScroll:true});
 }
 function drawBook(pos){
+  $('reader').setAttribute('data-flow',look.flow);
   readerCuts=paginate(readerText,look,currentBook.runs);
   const toc=$('toc'),headings=[];
   eachLine(readerText,0,readerText.length,(tag,text,at)=>{
