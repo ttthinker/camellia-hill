@@ -816,6 +816,10 @@ function versePages(lines,height,s){
     }
     for(;i<end;i++){
       const item=lines[i];
+      // A hard-wrapped continuation belongs with its preceding verse line.
+      let group=item.height;
+      for(let k=i+1;k<end&&group<=height&&verseMap.wraps.has(lines[k].at);k++)group+=lines[k].height;
+      if(used&&group<=height&&used+group>height)next(item.at);
       if(used&&used+item.height>height&&item.height<=height)next(item.at);
       for(const [at,h] of item.rows){
         if(used&&used+h>height)next(at);
@@ -887,9 +891,9 @@ function englishPages(text,s,runs){
   const height=Math.max(1,page.clientHeight-s.top-s.bottom);
   const verse=isVerse(s),rows=[];
   if(verse)verseMap=verseIndex(text);
-  const pages=[0],cache=new Map();
-  const ctx=typeof CanvasRenderingContext2D==='undefined'?null:document.createElement('canvas').getContext('2d');
-  let rowStart=0,used=0,ri=0,offset=0,activeFont='';
+  const cache=new Map();
+  const ctx=typeof document==='undefined'?new OffscreenCanvas(1,1).getContext('2d'):typeof CanvasRenderingContext2D==='undefined'?null:document.createElement('canvas').getContext('2d');
+  let rowStart=0,ri=0,offset=0,activeFont='';
   function advance(c,face,size,bold){
     const key=face+Number(bold)+c;
     let em=cache.get(key);
@@ -915,8 +919,7 @@ function englishPages(text,s,runs){
       if(verse){
         item.rows.push([rowStart,h]);item.height+=h;return;
       }
-      if(used&&used+h>height&&rowStart>pages.at(-1)){pages.push(rowStart);used=0;}
-      used+=h;
+      rows.push({at:rowStart,h,para:offset,title:heading,blank:!line.length});
     }
     for(const match of line.matchAll(/\s+|\S+/gu)){
       const token=match[0],space=/^\s/.test(token);
@@ -949,48 +952,75 @@ function englishPages(text,s,runs){
       const gap=heading?base*.78:s.gap*s.size;
       item.rows.at(-1)[1]+=gap;item.height+=gap;rows.push(item);
     }
-    used+=heading?base*.6:s.gap*s.size;
+    if(!verse)rows.at(-1).h+=heading?base*.6:s.gap*s.size;
     offset+=line.length+1;
   }
-  return verse?versePages(rows,height,s):pages;
+  return verse?versePages(rows,height,s):prosePages(text,rows,height);
 }
 function typeStyle(s) {
   return 'writing-mode:'+(isVertical(s)?'vertical-rl':'horizontal-tb')+';direction:ltr;text-orientation:mixed;font:'+s.size+'px/'+s.leading+' '+faces[s.face]+';letter-spacing:'+s.tracking+'em;color:'+(s.paper==='夜間'?'#ece8db':'#29332e')+';background:'+papers[s.paper]+';white-space:pre-wrap;overflow-wrap:anywhere;padding:'+s.top+'px '+s.right+'px '+s.bottom+'px '+s.left+'px;';
+}
+// Evaluate only feasible row boundaries. The unused space penalty limits early breaks.
+function prosePages(text,rows,room){
+  const starts=[0];
+  for(let first=0;first<rows.length;){
+    let used=0,end=first;
+    while(end<rows.length&&(end===first||used+rows[end].h<=room+.001)){
+      used+=rows[end++].h;
+    }
+    if(end===rows.length)break;
+    let best=end,score=-Infinity;
+    for(let j=end;j>first;j--){
+      const left=rows[j-1],right=rows[j],at=right.at;
+      const spare=(room-used)/room;
+      if(j!==end&&(spare>.32||end-j>4))break;
+      const tail=text.slice(Math.max(left.at,at-24),at).trimEnd().replace(/[”’"'」』）)】]+$/u,'');
+      const stop=/[。！？.!?…]$/u.test(tail)&&!/(?:\b(?:Mr|Dr|Mrs|Ms|Prof|St)|\b[A-Z])\.$/.test(tail);
+      const split=left.para===right.para;
+      let value=(!split?95:stop?85:/[;；:：]$/.test(tail)?65:/[,，、]$/.test(tail)?40:20);
+      value-=Math.max(0,spare)*310+(end-j)*4;
+      if(left.title||right.blank)value-=160;
+      if(split){
+        if(j-first===1||rows[j-2].para!==left.para)value-=115;
+        if(rows[j+1]?.para!==right.para)value-=115;
+        if(j-first>1&&rows[j-2].title)value-=100;
+      }
+      if(/[（「『【“‘(]$/.test(tail)||/^[，。！？；、：）」』】]/.test(text[at]))value-=190;
+      if(value>score){best=j;score=value;}
+      used-=left.h;
+    }
+    starts.push(rows[best].at);
+    first=best;
+  }
+  return starts;
 }
 function paginate(text,s,runs=[]){
   if(isEnglish(s))return englishPages(text,screenLayout(s),runs);
   const vertical=isVertical(s),w=page.clientWidth-s.left-s.right,h=page.clientHeight-s.top-s.bottom;
   const measure=Math.max(1,Math.floor((vertical?h:w)/(s.size*(1+s.tracking))));
-  const room=Math.max(1,Math.floor((vertical?w:h)/(s.size*s.leading)));
-  const starts=[0];
-  let used=0,at=0,ri=0;
+  const room=Math.max(1,(vertical?w:h)/(s.size*s.leading)),rows=[];
+  let at=0,ri=0;
   for(const line of text.split('\n')){
-    const heading=headingLine.test(line.trim());
-    const step=heading?1.25:1,limit=Math.max(1,Math.floor(measure/step));
-    let x=heading?2:s.indent,lineHeight=step,lineStart=at;
-    function reserve(space){
-      if(used && used+space>room && starts.at(-1)<at){starts.push(at);used=0;}
-      used+=space;
-    }
-    reserve(step+(heading?0.6:0));
+    if(at>=text.length)break;
+    const para=at,title=headingLine.test(line.trim()),blank=!line.trim();
+    const step=title?1.25:1,limit=Math.max(1,Math.floor(measure/step));
+    let x=title?2:s.indent,lineHeight=step,lineStart=at;
     for(const c of line){
       while(ri<runs.length&&runs[ri][1]<=at)ri++;
       const run=runs[ri],factor=run&&run[0]<=at&&run[3]?run[3]/s.size:step;
-      const units=factor/step*(/[\u0300-\u036f\ufe00-\ufe0f\u200d]/u.test(c)?0:/[ -~]/.test(c) ? 0.62 : 1);
-      if(units && x+units>limit && x && at>starts.at(-1) && text[at-1]!=='\u200d' && !/[，。！？；、：）」』】]/.test(c)){
-        reserve(step);x=0;lineHeight=step;lineStart=at;
+      const units=factor/step*(/[\u0300-\u036f\ufe00-\ufe0f\u200d]/u.test(c)?0:/[ -~]/.test(c) ? .62 : 1);
+      const opening=/[（「『【“‘(]/.test(c);
+      if(units&&x+units+(opening?1:0)>limit&&at>lineStart&&text[at-1]!=='\u200d'&&!/[，。！？；、：）」』】]/.test(c)){
+        rows.push({at:lineStart,h:lineHeight,para,title,blank});
+        lineStart=at;x=0;lineHeight=step;
       }
-      if(factor>lineHeight){
-        used+=factor-lineHeight;lineHeight=factor;
-        if(used>room&&lineStart>starts.at(-1)){starts.push(lineStart);used=factor;}
-      }
+      lineHeight=Math.max(lineHeight,factor);
       x+=units;at+=c.length;
     }
-    used+=s.gap/s.leading;
+    rows.push({at:lineStart,h:lineHeight+(title ? .6 : s.gap/s.leading),para,title,blank});
     if(at<text.length)at++;
-    if(at===text.length)break;
   }
-  return starts;
+  return prosePages(text,rows,room);
 }
 function locate(starts,pos){
   let lo=0,hi=starts.length;
@@ -1125,7 +1155,7 @@ for(const mode of alignments){
       i=draftText.indexOf('\n',i)+1;
     }while(i>0&&i<end);
     $('font-note').textContent='已更新段落對齊。';
-    manuscript.focus();refreshDraft();
+    manuscript.focus();refreshDraft();queueLayout();
   };
 }
 function replaceRuns(a,b,len,face,z,property){
@@ -1151,6 +1181,66 @@ function replaceRuns(a,b,len,face,z,property){
   for(const [l,r,f,n] of fonts)add(Math.max(l,b)+shift,r+shift,f,n);
   fonts=next;
 }
+// Share the reader's layout functions with a disposable background worker.
+// Only a settled edit sends a snapshot. New input invalidates old results.
+let layoutTimer,layoutWorker,layoutURL,layoutVersion=0,composing=false;
+function stopLayout(){
+  layoutVersion++;
+  clearTimeout(layoutTimer);
+  layoutWorker?.terminate();layoutWorker=null;
+}
+function layoutSource(){
+  const functions=[paginate,prosePages,screenLayout,englishPages,verseIndex,versePages,eachLine];
+  return 'const faces='+JSON.stringify(faces)+',headingLine='+headingLine+',englishMode='+JSON.stringify(englishMode)+',verseMode='+JSON.stringify(verseMode)+
+    ',isEnglish='+isEnglish+',isVerse='+isVerse+',isVertical='+isVertical+';let page,verseMap;\n'+
+    functions.map(fn=>fn.toString()).join('\n')+
+    '\nonmessage=({data:d})=>{page=d.page;const pages=paginate(d.text,d.style,d.runs);postMessage({pages,map:verseMap});};';
+}
+function applyLayout({pages,map}){
+  const start=cuts[sheet],a=start+(manuscript.selectionStart||0),b=start+(manuscript.selectionEnd||0);
+  const direction=manuscript.selectionDirection;
+  const cursor=direction==='backward'?a:b;
+  const n=locate(pages,cursor>start&&cursor===b?cursor-1:cursor);
+  const pos=pages[n],end=pages[n+1]??draftText.length;
+  const top=manuscript.scrollTop,optionsTop=$('options').scrollTop,note=$('font-note').textContent;
+  const same=start===pos&&end===start+buffer.length;
+  cuts=pages;
+  if(map)verseMap=map;
+  loadSheet(n);
+  $('options').scrollTop=optionsTop;
+  $('font-note').textContent=note;
+  if(!same){
+    manuscript.setSelectionRange?.(Math.max(0,a-pos),Math.min(end,b)-pos,direction);
+    if(start===pos)manuscript.scrollTop=top;
+  }else manuscript.scrollTop=top;
+}
+function queueLayout(){
+  stopLayout();
+  const version=layoutVersion;
+  layoutTimer=setTimeout(()=>{
+    if(version!==layoutVersion||composing||!studio.open)return;
+    syncSheet();
+    const style=readStyle();
+    const valid=()=>version===layoutVersion&&!composing&&studio.open;
+    function fallback(){
+      if(!valid())return;
+      stopLayout();
+      applyLayout({pages:paginate(draftText,style,fonts),map:verseMap});
+    }
+    if(typeof Worker==='undefined'||(isEnglish(style)&&typeof OffscreenCanvas==='undefined'))return fallback();
+    try{
+      if(!layoutURL)layoutURL=URL.createObjectURL(new Blob([layoutSource()],{type:'text/javascript'}));
+      const worker=layoutWorker=new Worker(layoutURL);
+      worker.onmessage=e=>{
+        if(!valid())return;
+        stopLayout();applyLayout(e.data);
+      };
+      worker.onerror=e=>{e.preventDefault();fallback();};
+      worker.postMessage({text:draftText,style,runs:fonts,page:{clientWidth:page.clientWidth,clientHeight:page.clientHeight}});
+    }catch{fallback();}
+  },300);
+}
+
 let pendingRange;
 manuscript.onbeforeinput=()=>{pendingRange=[manuscript.selectionStart,manuscript.selectionEnd];};
 function editBuffer(){
@@ -1204,7 +1294,8 @@ function loadSheet(n){
   sheet=Math.min(cuts.length-1,Math.max(0,n));
   pendingRange=null;
   firstParagraph=paragraph(draftText,cuts[sheet]);
-  manuscript.value=buffer=draftText.slice(cuts[sheet],cuts[sheet+1]);
+  buffer=draftText.slice(cuts[sheet],cuts[sheet+1]);
+  if(manuscript.value!==buffer)manuscript.value=buffer;
   manuscript.style.fontSize=$('range-size').value+'px';
   manuscript.style.fontFamily=faces[$('face').value];
   manuscript.lang=bookLang(readStyle());
@@ -1237,7 +1328,7 @@ function styleSelection(property){
   const z=property==='size'?Number($('local-size').value)||undefined:undefined;
   replaceRuns(cuts[sheet]+a,cuts[sheet]+b,b-a,f,z,property);
   $('font-note').textContent='已套用'+(property==='face'?(f||'全書字體'):(z?z+' px':'全書字號'))+'，可在預覽中查看。';
-  manuscript.focus();refreshDraft();
+  manuscript.focus();refreshDraft();queueLayout();
 };
 function draftKey(){return JSON.stringify([$('ename').value,$('eauthor').value,draftText,fonts,align,readStyle(),$('as-default').checked]);}
 let previousType,previousFlow,previousEnglish;
@@ -1246,6 +1337,7 @@ function setTypography(style){
   for(const k of ['leading','tracking','indent','gap'])$('range-'+k).value=style[k];
 }
 $('edit').onclick=()=>{
+  stopLayout();composing=false;
   previousType=null;previousEnglish=null;previousFlow=look.flow;
   remember();
   $('ename').value=currentBook.title;
@@ -1267,7 +1359,8 @@ $('verse-preview').onclick=()=>{
   $('flow').value=verseMode;
   studio.oninput({target:$('flow')});
 };
-manuscript.oncompositionend=()=>{pendingRange=null;studio.oninput({target:manuscript});};
+manuscript.oncompositionstart=()=>{composing=true;stopLayout();clearTimeout(previewTimer);};
+manuscript.oncompositionend=()=>{composing=false;pendingRange=null;studio.oninput({target:manuscript});};
 studio.oninput=e=>{
   if(e.target===$('flow')){
     const style=readStyle();
@@ -1293,18 +1386,20 @@ studio.oninput=e=>{
     const style=readStyle();
     manuscript.style.fontSize=style.size+'px';
     clearTimeout(previewTimer);
-    previewTimer=setTimeout(()=>$('repage').onclick(),100);return;
+    previewTimer=setTimeout(refreshDraft,70);queueLayout();return;
   }
   if(e.target===manuscript){
     clearTimeout(previewTimer);
-    if(e.isComposing)return;
+    if(e.isComposing||composing){stopLayout();return;}
     editBuffer();
   }
   else if(!['paper','flow','face'].includes(e.target.id)&&!e.target.id.startsWith('range-'))return;
   clearTimeout(previewTimer);
-  previewTimer=setTimeout(refreshDraft,e.target===manuscript?180:70);
+  previewTimer=setTimeout(refreshDraft,e.target===manuscript?100:70);
+  queueLayout();
 };
 $('repage').onclick=()=>{
+  stopLayout();
   syncSheet();const pos=cuts[sheet];
   cuts=paginate(draftText,readStyle(),fonts);loadSheet(locate(cuts,pos));
 };
@@ -1312,15 +1407,16 @@ $('chapter').onclick=()=>{
   const start=manuscript.selectionStart===0?0:manuscript.value.lastIndexOf('\n',manuscript.selectionStart-1)+1;
   if(!/^#{1,3}\s/.test(manuscript.value.slice(start)))manuscript.setRangeText('# ',start,start,'end');
   if(start===0&&cuts[sheet]&&draftText[cuts[sheet]-1]!=='\n')manuscript.setRangeText('\n',0,0,'end');
-  syncSheet();manuscript.focus();refreshDraft();
+  syncSheet();manuscript.focus();refreshDraft();queueLayout();
 };
 $('revert').onclick=()=>{
-  if(confirm('還原全書原文並清除局部字體、字號與對齊設定？按「儲存本書」後才會生效。')){draftText=currentBook.content.replace(/\r\n?/g,'\n');fonts=[];align={};cuts=paginate(draftText,readStyle(),fonts);loadSheet(0);}
+  if(confirm('還原全書原文並清除局部字體、字號與對齊設定？按「儲存本書」後才會生效。')){stopLayout();draftText=currentBook.content.replace(/\r\n?/g,'\n');fonts=[];align={};cuts=paginate(draftText,readStyle(),fonts);loadSheet(0);}
 };
 $('discard').onclick=()=>{syncSheet();if(!$('commit').disabled && (draftKey()===beforeDraft||confirm('放棄尚未儲存的修改？')))studio.close();};
-studio.onclose=()=>clearTimeout(previewTimer);
+studio.onclose=()=>{stopLayout();clearTimeout(previewTimer);};
 studio.oncancel=e=>{e.preventDefault();$('discard').click();};
 $('commit').onclick=async()=>{
+  stopLayout();
   $('commit').disabled=true;
   try{
     const book=draftBook(),makeDefault=$('as-default').checked;
@@ -2169,7 +2265,7 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('resize', () => { clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>{
   if(!currentBook)return;
-  if(studio.open)refreshDraft();
+  if(studio.open){refreshDraft();queueLayout();}
   else drawBook(readerCuts[readerIndex]);
 },160); });
 window.addEventListener('pagehide', remember);
