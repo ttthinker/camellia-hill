@@ -1319,7 +1319,7 @@ ROAAAAAAR6FOvBSX1k5I2Hom6RUu+wZxYxNmmkkxIa9pIAwOkv420jG8rve6A3kw76z484BjTLKOC12S
   <label>選取本機或雲端硬碟中的 JSON 備份檔還原<input type="file" id="backup-input" accept=".json,application/json"></label>
   <label style="display:flex;align-items:center"><input style="width:auto" type="checkbox" id="use-positions">用備份的進度、最近閱讀及字號覆蓋本機設定</label>
   <label style="display:flex;align-items:center"><input type="checkbox" id="use-edits" style="width:auto">套用相同書籍的備份書名、作者、修改稿及排版，並還原預設排版（保留本機原文）</label>
-  <label id="shelf-option" class="tick" style="display:flex;align-items:center" hidden><input id="use-shelf" type="checkbox" style="width:auto">還原備份的書櫃與回收站狀態，保留本機獨有的書籍</label>
+  <label id="shelf-option" class="tick" style="display:flex;align-items:center" hidden><input id="use-shelf" type="checkbox" style="width:auto">還原備份的書櫃、試讀與回收站狀態，保留本機獨有的書籍</label>
   <p id="backup-preview" role="status"></p>
   <div class="dialog-actions"><button class="outline" data-close>關閉</button><button id="backup-restore" class="primary" hidden>確認合併</button></div>
 </dialog>
@@ -1353,7 +1353,7 @@ ROAAAAAAR6FOvBSX1k5I2Hom6RUu+wZxYxNmmkkxIa9pIAwOkv420jG8rve6A3kw76z484BjTLKOC12S
 </dialog>
 <dialog id="bin" aria-labelledby="bin-title">
   <h2 id="bin-title">回收站</h2>
-  <p>可還原移出的書籍。清空時會保留隱藏的試讀。</p>
+  <p>試讀書也可以還原或永久刪除。清空後無法撤銷。</p>
   <div id="bin-list"></div><p id="bin-status" role="status"></p>
   <div class="dialog-actions"><button class="outline danger" id="empty-bin">清空回收站</button><button class="primary" data-close>關閉</button></div>
 </dialog>
@@ -2020,8 +2020,10 @@ function updateBackupButtons() {
   $('backup-open').textContent = backupFolder ? '備份與還原 · 已連接' : '備份與還原';
 }
 async function snapshot() {
-  const records = await storedBooks();
-  return new Blob([JSON.stringify({format:'camellia-hill-v2', defaultLayout, fullShelf:true, date:new Date().toISOString(), books:records, categories, progress, latest, size})], {type:'application/json'});
+  const all=await storedBooks();
+  const removedSamples=all.filter(b=>b.removedSample&&isSample(b)).map(b=>b.id);
+  const records=all.filter(b=>!b.removedSample);
+  return new Blob([JSON.stringify({format:'camellia-hill-v2', defaultLayout, fullShelf:true, removedSamples, date:new Date().toISOString(), books:records, categories, progress, latest, size})], {type:'application/json'});
 }
 function queueBackup(delay = 900) {
   if (!backupFolder || !readyForBackup) return;
@@ -2115,9 +2117,10 @@ function readArchive(data) {
     if(layout)book.layout=layoutOf(layout);
     return book;
   });
-  for(const sample of samples)seen.add(sample.id);
+  const removedSamples=samples.map(s=>s.id).filter(id=>!seen.has(id)&&Array.isArray(data.removedSamples)&&data.removedSamples.includes(id));
+  for(const sample of samples)if(!removedSamples.includes(sample.id))seen.add(sample.id);
   const positions = Object.fromEntries(Object.entries(data.progress).filter(([id,p]) => seen.has(id) && Number.isFinite(p) && p >= 0 && p <= 1));
-  return {records, full:data.fullShelf===true, defaults:data.defaultLayout?layoutOf(data.defaultLayout):null, positions, categories:data.categories, latest:seen.has(data.latest) ? data.latest : '', size:Number.isInteger(data.size) && data.size >= 16 && data.size <= 36 ? data.size : 23, date:new Date(data.date)};
+  return {records, removedSamples, full:data.fullShelf===true, defaults:data.defaultLayout?layoutOf(data.defaultLayout):null, positions, categories:data.categories, latest:seen.has(data.latest) ? data.latest : '', size:Number.isInteger(data.size) && data.size >= 16 && data.size <= 36 ? data.size : 23, date:new Date(data.date)};
 }
 const preview = $('backup-preview');
 const restoreButton = $('backup-restore');
@@ -2157,8 +2160,15 @@ restoreButton.onclick = async () => {
         if(local)updates.push({...local,title:b.title,author:b.author??local.author,edited:b.edited??local.edited,align:b.edited===undefined?local.align:b.align||{},runs:b.edited===undefined?local.runs:b.runs||[],layout:b.layout??local.layout});
       }
     }
+    const omitted=[];
     if(originalShelf){
+      const saved=new Set((await storedBooks()).map(b=>b.id));
       for(const local of books){
+        if(archive.removedSamples.includes(local.id)){
+          // Never discard a locally saved copy when merging a backup.
+          if(!saved.has(local.id)&&!Object.hasOwn(progress,local.id)&&latest!==local.id)omitted.push({id:local.id,removedSample:true});
+          continue;
+        }
         const b=incoming.get(local.id);
         if(!b&&!isSample(local))continue;
         const merged=updates.find(x=>x.id===local.id) || {...local};
@@ -2167,7 +2177,8 @@ restoreButton.onclick = async () => {
         if(!updates.includes(merged))updates.push(merged);
       }
     }
-    await storeBooks([...additions,...updates]);
+    await storeBooks([...additions,...updates,...omitted]);
+    if(omitted.length)books=books.filter(b=>!omitted.some(o=>o.id===b.id));
     for(const b of updates)Object.assign(existing.get(b.id),b);
     if($('use-edits').checked && archive.defaults){defaultLayout=archive.defaults;save('hill-layout',defaultLayout);}
     books.push(...additions);
@@ -2281,9 +2292,9 @@ function manageBook(book){
       return '已移到「'+fullName(book.category)+'」。';
     })));
   }
-  actions.push(actionButton(isSample(book)?'隱藏試讀':'移至回收站',()=>changeShelf(async()=>{
+  actions.push(actionButton('移至回收站',()=>changeShelf(async()=>{
     await updateBook(book,{deletedAt:Date.now()});
-    return isSample(book)?'已隱藏，可從回收站恢復。':'已移至回收站，可隨時還原。';
+    return '已移至回收站，可隨時還原。';
   }),true));
   manage(byline(book),'移出書架後仍保留正文、排版與閱讀進度。',actions);
 }
@@ -2313,7 +2324,7 @@ function manageCategory(name){
   manage(leaf(name),members.length?'刪除書櫃後，以下書櫃將接收其中的 '+members.length+' 本書（含回收站與試讀），不會刪除書籍。':'確定刪除此空書櫃？',members.length?[target,rename,remove]:[rename,remove]);
 }
 async function purgeBooks(items){
-  const victims=items.filter(b=>b.deletedAt&&!isSample(b));
+  const victims=items.filter(b=>b.deletedAt);
   if(!victims.length)return;
   const label=victims.length===1?'《'+victims[0].title+'》':victims.length+' 本書';
   if(!confirm('永久刪除本機的'+label+'及其修改稿、排版和進度？此操作無法撤銷。舊備份仍可能保留副本。'))return;
@@ -2328,7 +2339,8 @@ async function purgeBooks(items){
         const check=store.get(book.id);
         check.onsuccess=()=>{
           if(check.result?.deletedAt!==book.deletedAt){tx.abort();return;}
-          store.delete(book.id);
+          if(isSample(book))store.put({id:book.id,removedSample:true});
+          else store.delete(book.id);
         };
       }
     });
@@ -2344,16 +2356,16 @@ function drawBin(){
   const removed=books.filter(b=>b.deletedAt).sort((a,b)=>b.deletedAt-a.deletedAt);
   const list=$('bin-list');
   list.replaceChildren();
-  $('empty-bin').disabled=!removed.some(b=>!isSample(b));
+  $('empty-bin').disabled=!removed.length;
   if(!removed.length)list.textContent='回收站是空的。';
   for(const book of removed){
     const row=document.createElement('div'),label=document.createElement('span');
-    label.textContent=byline(book)+' · '+fullName(book.category)+(isSample(book)?'（隱藏的試讀）':'');
+    label.textContent=byline(book)+' · '+fullName(book.category)+(isSample(book)?'（試讀）':'');
     row.append(label,actionButton('還原',()=>changeShelf(async()=>{
       await updateBook(book,{deletedAt:null});
       return '已還原至「'+fullName(book.category)+'」。';
     })));
-    if(!isSample(book))row.append(actionButton('永久刪除',()=>purgeBooks([book]),true));
+    row.append(actionButton('永久刪除',()=>purgeBooks([book]),true));
     list.append(row);
   }
 }
@@ -2759,10 +2771,14 @@ renderLibrary();
 storedBooks().then(stored => {
   shelfReady=true;
   for(const record of stored){
+    if(record.removedSample&&isSample(record)){
+      books=books.filter(b=>b.id!==record.id);
+      continue;
+    }
     const local=books.find(b=>b.id===record.id);
     if(local)Object.assign(local,record);else books.push(record);
   }
-  categories = completePaths([...categories,...stored.map(book=>book.category)]);
+  categories = completePaths([...categories,...stored.filter(b=>!b.removedSample).map(book=>book.category)]);
   renderLibrary();
   setupBackup();
 }).catch(() => { $('status').textContent = '此瀏覽器目前無法存取本地書庫，仍可開啟試讀。'; });
