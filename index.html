@@ -376,7 +376,39 @@ dialog input,dialog select,#manuscript,#toc,.night dialog input,.night dialog se
 #options #flow{flex:1;padding:5px 8px}
 #reader[data-flow="英文詩集"] #book-title{font-family:Baskerville,Georgia,serif;font-weight:400;letter-spacing:.01em}
 #reader[data-flow="英文詩集"] #book-title small{font-family:Georgia,serif;letter-spacing:0;font-style:italic}
-#reader[data-flow="英文詩集"] #toc{max-width:min(29%,320px)}
+/* A small bookmark in the reading bar, with the native select as the control. */
+.chapter-tab{position:relative;display:inline-flex;align-items:center;color:var(--petal);flex:none}
+.chapter-tab:has(#toc[hidden]){display:none}
+.chapter-tab svg{position:absolute;left:5px;width:13px;height:18px;pointer-events:none}
+.chapter-tab:after{content:"";position:absolute;right:6px;width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-2px) rotate(45deg);pointer-events:none}
+#reader .chapter-tab #toc{
+ appearance:none;-webkit-appearance:none;background:transparent;color:var(--ink);
+ border:none;border-bottom:1px solid var(--line);border-radius:0;max-width:none;
+ width:5.8em;height:40px;padding:0 18px 0 26px;cursor:pointer;
+ font:16px/1.5 var(--serif);letter-spacing:.13em;outline-offset:3px
+}
+#reader .chapter-tab #toc:is(:hover,:focus-visible){border-color:var(--petal);color:var(--petal)}
+#toc option{color:var(--ink);background:var(--field);letter-spacing:normal}
+@supports (appearance:base-select){
+ #reader .chapter-tab #toc,#toc::picker(select){appearance:base-select}
+ #toc::picker-icon,#toc option::checkmark{display:none}
+ #toc::picker(select){
+  background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:5px;
+  width:min(23rem,90vw);max-height:min(55dvh,30rem);padding:7px 10px;
+  box-shadow:0 9px 28px #081f241c;overscroll-behavior:contain;scrollbar-width:thin;
+  font:16px/1.55 var(--serif)
+ }
+ #toc option{white-space:normal;overflow-wrap:anywhere;padding:9px 12px;cursor:pointer}
+ #toc option:first-child{display:none}
+ #toc option:not(:last-child){border-bottom:1px solid color-mix(in srgb,var(--line) 40%,transparent)}
+ #toc option:is(:hover,:focus-visible){color:var(--petal);background:var(--hover)}
+ #reader:is([data-flow="英文詩集"],[data-flow="英文橫排"]) #toc option{font:17px/1.45 Baskerville,Georgia,serif}
+}
+@media(max-width:540px){
+ #reader .readbar{gap:5px}
+ #reader .readbar button{font-size:14px;padding:6px}
+ #reader .chapter-tab #toc{font-size:15px;height:36px}
+}
 #prose .poem-link{color:inherit;display:block;font:inherit;background:none;padding:0;text-align:left;border:0;cursor:pointer}
 #prose .poem-link:hover,#prose .poem-link:focus-visible{text-decoration:underline;text-underline-offset:.2em}
 #reader[data-flow="英文詩集"] .pagination,#reader[data-flow="英文橫排"] .pagination{flex-direction:row-reverse}
@@ -400,7 +432,7 @@ dialog input,dialog select,#manuscript,#toc,.night dialog input,.night dialog se
  </section>
 </main>
 <main id="reader" hidden>
- <div class="readbar"><button id="leave" class="outline">返回書架</button><div id="book-title"></div><select id="toc" aria-label="章節" hidden></select><div class="size"><button class="outline" id="verse-preview" hidden>詩集排版</button><button class="outline" id="edit">編輯排版</button><button id="smaller" aria-label="縮小字體">A−</button><button id="larger" aria-label="放大字體">A＋</button></div></div>
+ <div class="readbar"><button id="leave" class="outline">返回書架</button><div id="book-title"></div><span class="chapter-tab"><svg aria-hidden="true" viewBox="0 0 14 20"><path fill="currentColor" d="M2 1h10v18l-5-3.5L2 19Z"/></svg><select id="toc" aria-label="章節" hidden></select></span><div class="size"><button class="outline" id="verse-preview" hidden>詩集排版</button><button class="outline" id="edit">編輯排版</button><button id="smaller" aria-label="縮小字體">A−</button><button id="larger" aria-label="放大字體">A＋</button></div></div>
  <article id="page" tabindex="0" aria-label="書籍正文"><div id="prose"></div></article>
  <div class="pagination"><button id="next" class="outline">下一頁</button><output id="position"></output><button id="prev" class="outline">上一頁</button></div>
 </main>
