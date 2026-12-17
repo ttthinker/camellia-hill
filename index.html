@@ -71,14 +71,13 @@ header{border:0}
 .camellia,.cover .camellia,#prose h2:before,.pagination:after{background:currentColor;mask:var(--flower) center/contain no-repeat;-webkit-mask:var(--flower) center/contain no-repeat}
 .seal .camellia{width:34px}
 .primary,.outline{font-size:15px}
-.hero{margin:0;isolation:isolate;position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:0;aspect-ratio:2.54;overflow:hidden}
-.intro{padding:0 0 0 1.5%;width:35%;position:relative;z-index:2}
+.hero{margin:0;isolation:isolate;position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:0;height:clamp(360px,51vw,550px);overflow:hidden}
+.intro{padding:0 0 0 7%;width:52%;position:relative;z-index:2}
 .eyebrow{font:normal clamp(17px,2vw,27px) Georgia,serif;letter-spacing:.115em;margin:0}
 .intro h1{font:600 clamp(36px,5.4vw,72px)/1.3 var(--serif);letter-spacing:.13em;margin:15px 0 0;white-space:nowrap}
 #recent{margin-top:18px;max-width:95%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;background:#fff8ecce}
-.art{position:absolute;right:-1%;top:0;width:79%;height:100%;pointer-events:none;overflow:hidden;mask-image:linear-gradient(to right,transparent,#000 14%);-webkit-mask-image:linear-gradient(to right,transparent,#000 14%)}
-.art{background:url("camellia-morning-bower.png") center / cover no-repeat}
-.art:after{content:"";position:absolute;inset:0;background:linear-gradient(to top,var(--paper),transparent 14%),linear-gradient(to left,var(--paper),transparent 5%)}
+.art{position:absolute;right:7%;top:6%;height:88%;aspect-ratio:1122/1402;pointer-events:none;overflow:hidden;outline:1px solid var(--line);outline-offset:5px}
+.art{background:url("camellia-morning-print.png") center / contain no-repeat}
 .flakes{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .flakes i{position:absolute;top:-3%;left:var(--x);width:var(--d);aspect-ratio:1;background:#fffef9;border-radius:50%;box-shadow:0 1px 2px #5a463550;animation:drift var(--t) linear var(--delay) infinite}
 @keyframes drift{0%{opacity:0}14%,65%{opacity:.88}43%{transform:translate(-9px,17vw)}100%{opacity:0;transform:translate(24px,min(42vw,510px))}}
@@ -103,9 +102,8 @@ header{border:0}
 @media(max-width:900px){.grid{gap:12px}.tile{gap:14px;padding-left:14px}.cover{width:42px;height:66px}.intro h1{letter-spacing:.08em}}
 @media(max-width:700px){
  .bar,main,footer{width:calc(100% - 32px)}.bar{height:62px}.brand{font-size:18px;gap:6px;padding:0}.seal{width:31px;height:31px}.seal .camellia{width:27px}#import{font-size:13px;padding:7px 9px}
- .hero{display:block;aspect-ratio:auto;padding:22px 0 0}.intro{position:relative;width:100%;padding:0 0 0 4px}.eyebrow{font-size:16px}.intro h1{font-size:clamp(34px,9vw,46px);margin-top:5px;letter-spacing:.13em}
- .art{position:relative;width:105%;height:auto;aspect-ratio:2;right:auto;margin:-18px 0 0 -3%;mask-image:none;-webkit-mask-image:none}
- .art:after{background:linear-gradient(to top,var(--paper),transparent 12%,transparent 89%,var(--paper)),linear-gradient(to right,var(--paper),transparent 9%,transparent 90%,var(--paper))}
+ .hero{display:flex;flex-direction:column;gap:22px;height:auto;padding:22px 0 14px}.intro{position:relative;width:100%;padding:0;text-align:center}.eyebrow{font-size:16px}.intro h1{font-size:clamp(34px,9vw,46px);margin-top:5px;letter-spacing:.13em}
+ .art{position:relative;width:min(94%,400px,50svh);height:auto;inset:auto;margin:0}
  #recent{margin-top:8px;max-width:82%;font-size:13px;padding:6px 10px}
  .section-head{margin:14px 0}.section-head h2{font-size:21px;letter-spacing:.06em}.section-head .outline{font-size:14px;padding:4px 8px}.tile{min-height:103px}
  @keyframes drift{0%{opacity:0}15%,70%{opacity:.85}100%{opacity:0;transform:translate(12px,55vw)}}
@@ -182,10 +180,9 @@ header{border:0}
 .night .primary:hover{background:#9a4b50}
 .night .outline:hover,.night .more:hover,.night .size button:hover{background:#f0d4a519}
 .night :focus-visible{outline-color:#f6c595}
-.night .art{background:url("camellia-snowfall-bower.png") center / cover no-repeat}
+.night .art{background:url("camellia-snowfall-print.png") center / contain no-repeat}
 
 .night .flakes{display:none}
-.night .art:after{background:linear-gradient(0deg,var(--paper),transparent 11%,transparent 95%,var(--paper)),linear-gradient(270deg,var(--paper),transparent 6%),radial-gradient(ellipse 26% 43% at left center,var(--paper) 20%,transparent)}
 .night #recent{background:#2f4945ee}
 .night #cabinet-path button:hover{color:#ffb2a6}
 .night #add-category,.night #rename-category{border-color:var(--line)}
@@ -207,7 +204,6 @@ header{border:0}
 @media(max-width:700px){
  #theme-toggle{margin-right:6px;padding:7px}
  #theme-toggle span{display:none}
- .night .art:after{background:linear-gradient(0deg,var(--paper),transparent 12%,transparent 86%,var(--paper)),linear-gradient(90deg,var(--paper),transparent 10%,transparent 91%,var(--paper))}
 }
 .squall{display:none}
 @media(prefers-reduced-motion:no-preference){
