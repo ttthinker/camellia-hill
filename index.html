@@ -520,7 +520,7 @@ dialog input,dialog select,#manuscript,#toc,.night dialog input,.night dialog se
     <div class="sheet-tools" aria-label="段落對齊"><button class="outline" id="align-start">靠前</button><button class="outline" id="align-center">居中</button><button class="outline" id="align-end">靠後</button><button class="outline" id="align-justify">兩端對齊</button><button class="quiet" id="align-auto">預設</button></div>
     <div id="font-note" role="status"></div>
     <textarea id="manuscript" aria-label="本頁正文" spellcheck="false"></textarea>
-    <div class="tools"><button id="chapter" class="outline">標記本行為章節</button><button id="manual-page" type="button" class="outline" title="游標之後的文字從下一頁開始">在此分頁</button><button id="repage" class="outline">重新分頁</button></div>
+    <div class="sheet-tools"><button id="chapter" class="outline">標記本行為章節</button><button id="manual-page" type="button" class="outline" title="游標之後的文字從下一頁開始">在此分頁</button><button id="join-page" type="button" class="outline" title="把本頁開頭至游標的文字併入上一頁">併入上一頁</button><button id="repage" class="outline">重新分頁</button></div>
     <details><summary>全書排版與書籍資料</summary>
     <div class="book-fields">
     <label>書名<span><input id="ename" maxlength="200" placeholder="未命名書籍"><button type="button" class="quiet" data-erase="ename">清空書名</button></span></label>
@@ -1071,13 +1071,16 @@ function prosePages(text,rows,room){
 }
 // Each manual boundary starts an independent run of automatic pages.
 // The source string, annotations and verse links keep their original offsets.
-function paginate(text,s,runs=[],prepared=false,breaks=[]){
+function paginate(text,s,runs=[],prepared=false,breaks=[],joins=[]){
   if(!prepared)text=scanText(text,s);
   if(isVerse(s))verseMap=verseIndex(text);
-  if(!breaks.length)return pageRange(text,s,runs,0,false);
+  if(!breaks.length&&!joins.length)return pageRange(text,s,runs,0,false);
   const result=[];
   let from=0,ri=0;
-  for(const to of [...breaks,text.length]){
+  // Joined pages are bounded by source offsets, not by volatile page numbers.
+  const fixed=new Map(joins.map(([a,b])=>[a,b]));
+  const bounds=joins.length?[...new Set([...breaks,...joins.flatMap(([a,b])=>[a,b]),text.length])].sort((a,b)=>a-b):[...breaks,text.length];
+  for(const to of bounds){
     if(to<=from||to>text.length)continue;
     while(ri<runs.length&&runs[ri][1]<=from)ri++;
     const local=[];
@@ -1085,7 +1088,7 @@ function paginate(text,s,runs=[],prepared=false,breaks=[]){
       const [a,b,...style]=runs[k];
       local.push([Math.max(a-from,0),Math.min(to,b)-from,...style]);
     }
-    const pages=pageRange(text.slice(from,to),s,local,from,from>0&&text[from-1]!=='\n');
+    const pages=fixed.get(from)===to?[0]:pageRange(text.slice(from,to),s,local,from,from>0&&text[from-1]!=='\n');
     for(const pos of pages)result.push(from+pos);
     from=to;
   }
@@ -1315,7 +1318,7 @@ function editInfo(book){
   };
   panel.showModal();
 }
-let draftText,fonts,cuts,sheet,align,buffer,firstParagraph,manualCuts=[];
+let draftText,fonts,cuts,sheet,align,buffer,firstParagraph,manualCuts=[],joinedPages=[];
 for(const mode of alignments){
   $('align-'+mode).onclick=()=>{
     syncSheet();
@@ -1366,7 +1369,7 @@ function layoutSource(){
   return 'const faces='+JSON.stringify(faces)+',headingLine='+headingLine+',englishMode='+JSON.stringify(englishMode)+',verseMode='+JSON.stringify(verseMode)+
     ',isEnglish='+isEnglish+',isVerse='+isVerse+',isVertical='+isVertical+';let page,verseMap;\n'+
     functions.map(fn=>fn.toString()).join('\n')+
-    '\nonmessage=({data:d})=>{page=d.page;const pages=paginate(d.text,d.style,d.runs,false,d.breaks);postMessage({pages,map:verseMap});};';
+    '\nonmessage=({data:d})=>{page=d.page;const pages=paginate(d.text,d.style,d.runs,false,d.breaks,d.joins);postMessage({pages,map:verseMap});};';
 }
 function applyLayout({pages,map}){
   const start=cuts[sheet],a=start+(manuscript.selectionStart||0),b=start+(manuscript.selectionEnd||0);
@@ -1398,7 +1401,7 @@ function queueLayout(){
     function fallback(){
       if(!valid())return;
       stopLayout();
-      applyLayout({pages:paginate(draftText,style,fonts,false,manualCuts),map:verseMap});
+      applyLayout({pages:paginate(draftText,style,fonts,false,manualCuts,joinedPages),map:verseMap});
     }
     if(typeof Worker==='undefined'||(isEnglish(style)&&typeof OffscreenCanvas==='undefined'))return fallback();
     try{
@@ -1409,7 +1412,7 @@ function queueLayout(){
         stopLayout();applyLayout(e.data);
       };
       worker.onerror=e=>{e.preventDefault();fallback();};
-      worker.postMessage({text:draftText,style,runs:fonts,breaks:manualCuts,page:{clientWidth:page.clientWidth,clientHeight:page.clientHeight}});
+      worker.postMessage({text:draftText,style,runs:fonts,breaks:manualCuts,joins:joinedPages,page:{clientWidth:page.clientWidth,clientHeight:page.clientHeight}});
     }catch{fallback();}
   },300);
 }
@@ -1441,6 +1444,18 @@ function editBuffer(){
       return -1;
     }).filter(p=>p>0&&p<size))];
   }
+  if(joinedPages.length){
+    const delta=val.length-old.length;
+    function move(p){
+      if(p<a||p===a&&p===start)return p;
+      if(p>=b)return p+delta;
+      return a;
+    }
+    joinedPages=joinedPages.map(([l,r,restore])=>{
+      const left=move(l),right=move(r),middle=restore?move(restore):0;
+      return [left,right,middle>left&&middle<right?middle:0];
+    }).filter(([l,r])=>l<r);
+  }
   const prior=fonts.find(([l,r])=>l<=a&&r>=b&&(a!==b||a>l));
   replaceRuns(a,b,val.length-i-j,prior?.[2],prior?.[3]);
   buffer=val;
@@ -1465,7 +1480,7 @@ function syncSheet(){
 function draftBook(){
   syncSheet();
   if(!draftText.trim())throw Error('請填寫正文。');
-  return {...currentBook,...metadata('ename','eauthor'),edited:draftText,runs:fonts,align,pageBreaks:[...manualCuts],layout:readStyle()};
+  return {...currentBook,...metadata('ename','eauthor'),edited:draftText,runs:fonts,align,pageBreaks:[...manualCuts],pageJoins:joinedPages.map(j=>j.slice()),layout:readStyle()};
 }
 function refreshDraft(){
   clearTimeout(previewTimer);
@@ -1504,11 +1519,51 @@ function manualPosition(){
 }
 function updateManual(){
   if(!cuts||!studio.open)return;
+  const joined=joinedPages.some(([a])=>a===cuts[sheet]);
+  $('join-page').disabled=!joined&&!sheet;
+  $('join-page').textContent=joined?'取消併頁':'併入上一頁';
+  $('join-page').title=joined?'恢復本頁原有的分頁方式':'把本頁開頭至游標的文字併入上一頁';
   const remove=manualCuts.includes(manualPosition());
   $('manual-page').textContent=remove?'取消手動分頁':'在此分頁';
   $('manual-page').title=remove?'移除此處的手動分頁，恢復自動排版':'游標之後的文字從下一頁開始';
 }
 for(const event of ['selectionchange','click','keyup','select'])manuscript.addEventListener(event,updateManual);
+$('join-page').onclick=()=>{
+  if(composing)return;
+  syncSheet();
+  const start=cuts[sheet],idx=joinedPages.findIndex(([l])=>l===start);
+  if(idx>=0){
+    const [, ,restore]=joinedPages.splice(idx,1)[0];
+    if(restore&&!manualCuts.includes(restore))manualCuts.push(restore);
+    manualCuts.sort((a,b)=>a-b);
+    $('repage').onclick();
+    $('font-note').textContent='已取消併頁。';
+    return;
+  }
+  if(!sheet)return;
+  const previous=cuts[sheet-1],limit=cuts[sheet+1]??draftText.length;
+  let at=start+(manuscript.selectionEnd||0);
+  if(at<limit&&draftText[at]==='\n')at++;
+  if(!draftText.slice(at,limit).trim())at=limit;
+  if(!draftText.slice(start,at).trim()||/[\uDC00-\uDFFF]/.test(draftText[at])){
+    $('font-note').textContent='請把游標放在要併入上一頁的文字末尾。';return;
+  }
+  stopLayout();
+  const prior=joinedPages.find(([l,r])=>l===previous&&r===start);
+  const restore=manualCuts.includes(start)?start:0;
+  manualCuts=manualCuts.filter(p=>p!==start);
+  if(prior)prior[1]=at;
+  else joinedPages.push([previous,at,restore]);
+  joinedPages.sort((a,b)=>a[0]-b[0]);
+  if(at===limit)cuts.splice(sheet,1);
+  else cuts[sheet]=at;
+  loadSheet(sheet-1);
+  manuscript.focus();
+  manuscript.setSelectionRange?.(at-previous,at-previous);
+  updateManual();
+  $('font-note').textContent='已併入本頁。內容較多時會縮小顯示，可取消併頁。';
+  queueLayout();
+};
 $('manual-page').onclick=()=>{
   if(composing)return;
   syncSheet();
@@ -1518,6 +1573,7 @@ $('manual-page').onclick=()=>{
     if(!draftText.slice(left,at).trim()||!draftText.slice(at,right).trim()||/[\uDC00-\uDFFF]/.test(draftText[at])){
       $('font-note').textContent='請把游標放在兩段文字之間，避免空白頁。';return;
     }
+    joinedPages=joinedPages.filter(([l,r])=>at<=l||at>=r);
     manualCuts.push(at);manualCuts.sort((a,b)=>a-b);
   }else manualCuts.splice(idx,1);
   stopLayout();
@@ -1550,7 +1606,7 @@ function styleSelection(property){
   $('font-note').textContent='已套用'+(property==='face'?(f||'全書字體'):(z?z+' px':'全書字號'))+'，可在預覽中查看。';
   manuscript.focus();refreshDraft();queueLayout();
 };
-function draftKey(){return JSON.stringify([$('ename').value,$('eauthor').value,draftText,fonts,align,manualCuts,readStyle(),$('as-default').checked]);}
+function draftKey(){return JSON.stringify([$('ename').value,$('eauthor').value,draftText,fonts,align,manualCuts,joinedPages,readStyle(),$('as-default').checked]);}
 let previousType,previousFlow,previousEnglish;
 function setTypography(style){
   $('face').value=style.face;
@@ -1562,6 +1618,7 @@ $('edit').onclick=()=>{
   remember();
   $('ename').value=currentBook.title;
   $('eauthor').value=currentBook.author||'';
+  joinedPages=(currentBook.pageJoins||[]).map(j=>j.slice());
   manualCuts=[...(currentBook.pageBreaks||[])];align={...currentBook.align};draftText=readerText;fonts=(currentBook.runs||[]).map(r=>r.slice());
   cuts=readerCuts.slice();verseMap=readingVerseMap;
   for(const key of ['face','paper','flow'])$(key).value=look[key];
@@ -1621,7 +1678,7 @@ studio.oninput=e=>{
 $('repage').onclick=()=>{
   stopLayout();
   syncSheet();const pos=cuts[sheet];
-  cuts=paginate(draftText,readStyle(),fonts,false,manualCuts);loadSheet(locate(cuts,pos));
+  cuts=paginate(draftText,readStyle(),fonts,false,manualCuts,joinedPages);loadSheet(locate(cuts,pos));
 };
 $('chapter').onclick=()=>{
   const start=manuscript.selectionStart===0?0:manuscript.value.lastIndexOf('\n',manuscript.selectionStart-1)+1;
@@ -1630,7 +1687,7 @@ $('chapter').onclick=()=>{
   syncSheet();manuscript.focus();refreshDraft();queueLayout();
 };
 $('revert').onclick=()=>{
-  if(confirm('還原全書原文並清除局部字體、字號、手動分頁與對齊設定？按「儲存本書」後才會生效。')){stopLayout();draftText=currentBook.content.replace(/\r\n?/g,'\n');fonts=[];align={};manualCuts=[];cuts=paginate(draftText,readStyle(),fonts,false,manualCuts);loadSheet(0);}
+  if(confirm('還原全書原文並清除局部字體、字號、手動分頁與對齊設定？按「儲存本書」後才會生效。')){stopLayout();draftText=currentBook.content.replace(/\r\n?/g,'\n');fonts=[];align={};manualCuts=[];joinedPages=[];cuts=paginate(draftText,readStyle(),fonts,false,manualCuts,joinedPages);loadSheet(0);}
 };
 $('discard').onclick=()=>{syncSheet();if(!$('commit').disabled && (draftKey()===beforeDraft||confirm('放棄尚未儲存的修改？')))studio.close();};
 studio.onclose=()=>{stopLayout();clearTimeout(previewTimer);};
@@ -1654,7 +1711,7 @@ function publication(b){
   const nav=[],s=b.layout;
   const poem=isVerse(s)?verseIndex(b.edited):null;
   let body='',i=0;
-  const forced=new Set(b.pageBreaks||[]);
+  const forced=new Set([...(b.pageBreaks||[]),...(b.pageJoins||[]).flatMap(([l,r])=>[l,r])].filter(p=>p>0&&p<b.edited.length).sort((a,b)=>a-b));
   let sectionStart=0;
   for(const sectionEnd of [...forced,b.edited.length]){
   eachLine(b.edited,sectionStart,sectionEnd,(tag,text,pos,continued,row)=>{
@@ -1815,7 +1872,7 @@ function readArchive(data) {
   const validPath=s=>validText(s)&&s.length<=4096&&s.split(divider).every(validText);
   if (!['camellia-hill-v1','camellia-hill-v2'].includes(data.format) || !Array.isArray(data.books) || !Array.isArray(data.categories) || !data.categories.every(validPath) || !Number.isFinite(Date.parse(data.date)) || !data.progress || typeof data.progress !== 'object') throw Error();
   const seen = new Set();
-  const records = data.books.map(({id,title,author,category,content,layout,edited,runs,align,pageBreaks,deletedAt}) => {
+  const records = data.books.map(({id,title,author,category,content,layout,edited,runs,align,pageBreaks,pageJoins,deletedAt}) => {
     const sample=samples.find(b=>b.id===id);
     if(typeof id!=='string'||(!sample&&!/^[a-f0-9-]{36}$/i.test(id))||seen.has(id)||typeof title!=='string'||(author!==undefined&&typeof author!=='string')||!validPath(category)||!validText(content))throw Error();
     seen.add(id);
@@ -1826,6 +1883,15 @@ function readArchive(data) {
       if(pageBreaks!==undefined){
         if(!Array.isArray(pageBreaks)||pageBreaks.some((p,i)=>!Number.isSafeInteger(p)||p<1||p>=edited.length||(i&&p<=pageBreaks[i-1])||/[\uDC00-\uDFFF]/.test(edited[p])))throw Error();
         book.pageBreaks=pageBreaks.slice();
+      }
+      if(pageJoins!==undefined){
+        if(!Array.isArray(pageJoins))throw Error();
+        let last=0;
+        book.pageJoins=pageJoins.map(([l,r,m])=>{
+          if(![l,r,m].every(Number.isSafeInteger)||l<last||r<=l||r>edited.length||
+             (m!==0&&(m<=l||m>=r))||[l,r,m].some(p=>/[\uDC00-\uDFFF]/.test(edited[p])))throw Error();
+          last=r;return [l,r,m];
+        });
       }
       if(align!==undefined){
         book.align={};
@@ -1886,7 +1952,7 @@ restoreButton.onclick = async () => {
     if($('use-edits').checked){
       for(const b of archive.records){
         const local=existing.get(b.id);
-        if(local)updates.push({...local,title:b.title,author:b.author??local.author,edited:b.edited??local.edited,pageBreaks:b.edited===undefined?local.pageBreaks:b.pageBreaks||[],align:b.edited===undefined?local.align:b.align||{},runs:b.edited===undefined?local.runs:b.runs||[],layout:b.layout??local.layout});
+        if(local)updates.push({...local,title:b.title,author:b.author??local.author,edited:b.edited??local.edited,pageJoins:b.edited===undefined?local.pageJoins:b.pageJoins||[],pageBreaks:b.edited===undefined?local.pageBreaks:b.pageBreaks||[],align:b.edited===undefined?local.align:b.align||{},runs:b.edited===undefined?local.runs:b.runs||[],layout:b.layout??local.layout});
       }
     }
     const omitted=[];
@@ -2461,7 +2527,7 @@ function openBook(book,pos) {
 function drawBook(pos){
   $('reader').setAttribute('data-flow',look.flow);
   readerTypeset=scanText(readerText,look);
-  readerCuts=paginate(readerTypeset,look,currentBook.runs,true,currentBook.pageBreaks);
+  readerCuts=paginate(readerTypeset,look,currentBook.runs,true,currentBook.pageBreaks,currentBook.pageJoins);
   readingVerseMap=verseMap;
   $('verse-preview').hidden=!isEnglish(look)||isVerse(look);
   directoryTargets=new Map();
@@ -2527,7 +2593,7 @@ async function applyDirectoryRevision(records){
   }
   const version=b=>JSON.stringify([b.edited,b.runs||[],b.align||{},b.pageBreaks||[]]);
   for(const record of records){
-    if(record.directoryRevision===1||record.deletedAt||record.edited?.length!==269437||record.pageBreaks?.length)continue;
+    if(record.pageJoins?.length||record.directoryRevision===1||record.deletedAt||record.edited?.length!==269437||record.pageBreaks?.length)continue;
     const src=record.edited;
     if(await digest(record.id+'\n'+src)!=='4562953fbbcbd1fa9814101d64541bb14a405483284b3e8a624da6ef7488db17')continue;
     const original=version(record);
