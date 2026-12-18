@@ -525,7 +525,7 @@ dialog input,dialog select,#manuscript,#toc,.night dialog input,.night dialog se
     <div class="sheet-tools" aria-label="段落對齊"><button class="outline" id="align-start">靠前</button><button class="outline" id="align-center">居中</button><button class="outline" id="align-end">靠後</button><button class="outline" id="align-justify">兩端對齊</button><button class="quiet" id="align-auto">預設</button></div>
     <div id="font-note" role="status"></div>
     <textarea id="manuscript" aria-label="本頁正文" spellcheck="false"></textarea>
-    <div class="sheet-tools"><button id="chapter" class="outline">目錄設定</button><button id="manual-page" type="button" class="outline" title="游標之後的文字從下一頁開始">在此分頁</button><button id="join-page" type="button" class="outline" title="把本頁開頭至游標的文字併入上一頁">併入上一頁</button><button id="repage" class="outline">重新分頁</button></div>
+    <div class="sheet-tools"><button id="chapter" class="outline">目錄設定</button><button type="button" class="outline" id="make-subentry" title="將本行排成帶編號、引線與頁碼的小節目錄">1.1 小節目錄</button><button id="manual-page" type="button" class="outline" title="游標之後的文字從下一頁開始">在此分頁</button><button id="join-page" type="button" class="outline" title="把本頁開頭至游標的文字併入上一頁">併入上一頁</button><button id="repage" class="outline">重新分頁</button></div>
     <details><summary>全書排版與書籍資料</summary>
     <div class="book-fields">
     <label>書名<span><input id="ename" maxlength="200" placeholder="未命名書籍"><button type="button" class="quiet" data-erase="ename">清空書名</button></span></label>
@@ -547,7 +547,8 @@ dialog input,dialog select,#manuscript,#toc,.night dialog input,.night dialog se
   <p id="chapter-line"></p>
   <label>本行用途<select id="chapter-role">
     <option value="1">章（第一章、第二章）</option>
-    <option value="2">小節（1.1、1.2）</option>
+    <option value="2">正文小節（1.1、1.2）</option>
+    <option value="section-link">小節目錄　編號、引線與頁碼</option>
     <option value="link">目錄條目　連結到正文</option>
     <option value="0">普通文字　移除標記或連結</option>
   </select></label>
@@ -1240,6 +1241,12 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
     const mark=(box===page?currentBook?.outline:draftNav)?.[base+row];
     if(mark)tag=mark.level?'h2':'p';
     let entry=v&&tag==='p'&&directoryRow(line);
+    if(mark?.section){
+      const pages=box===page?readerCuts:cuts;
+      const title=entry?entry[2]:line.trim();
+      const number=entry?.[3]||(Number.isInteger(mark.target)?String(locate(pages,mark.target)+1):'—');
+      entry=[line,'　',navName(title,mark),v?number.replace(/\d/g,n=>'〇一二三四五六七八九'[Number(n)]):number];
+    }
     if(!entry&&v&&Number.isInteger(mark?.target)){
       const pages=box===page?readerCuts:cuts;
       const outline=box===page?currentBook.outline:draftNav;
@@ -1262,13 +1269,17 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
       item.style.cssText='width:'+(s.size*s.leading)+'px;height:'+extent+'px;font-size:'+size+'px;padding-top:'+(indent?2:0)+'em';
       if(active)item.onclick=()=>{showPage(locate(readerCuts,target));remember();page.focus({preventScroll:true});};
       const name=document.createElement('span'),dots=document.createElement('i'),num=document.createElement('small');
-      const id=label.match(/^\d+\.\d+/);
+      const id=label.match(numberedSection);
       if(id){
         const section=document.createElement('span');
         section.style.cssText='text-combine-upright:all;font-family:Georgia,serif;margin-inline-end:.55em';
         section.textContent=id[0];name.append(section,label.slice(id[0].length).trim());
       }else name.textContent=label;
-      num.textContent=number==='—'?'':number;
+      if(!v){
+        item.style.cssText='display:flex;align-items:baseline;width:100%;gap:.4em;padding:0 0 0 1.5em;font-size:1em;writing-mode:horizontal-tb;white-space:normal;text-align:left';
+        dots.style.cssText='border:0;border-bottom:1px dotted currentColor;min-width:1em';
+      }
+      num.textContent=number==='—'&&!mark?.section?'':number;
       if(!num.textContent)dots.style.visibility='hidden';
       item.append(name,dots,num);frag.append(item);return;
     }
@@ -1761,20 +1772,43 @@ function updateNavOffsets(a,b,inserted,previous){
     if(mark.target===undefined)next[pos]=mark;
     else{
       const target=move(mark.target);
-      if(target>=0&&target!==pos)next[pos]={target};
+      if(target>=0&&target!==pos)next[pos]={...mark,target};
     }
   }
   draftNav=next;
 }
+function sectionKey(name){
+  return name.trim().replace(numberedSection,'').replace(/[\s：:、.．]+/g,'').toLowerCase();
+}
+function sectionNumberBefore(text,at){
+  const prior=text.slice(0,at).split('\n');
+  let p=at;
+  for(let i=prior.length-2;i>=0;i--){
+    p-=prior[i].length+1;
+    const row=prior[i].replace(/^#{1,3}\s+/,'').trim();
+    const id=navName(row,draftNav[p]).match(numberedSection);
+    if(id){
+      const [ch,no]=id[1].split(/[.．]/).map(Number);
+      return ch+'.'+(no+1);
+    }
+    const chapter=row.match(/^(?:第\s*)?([一二三四五六七八九十]|\d+)\s*(?:章|、)/);
+    if(chapter)return (Number(chapter[1])||'〇一二三四五六七八九十'.indexOf(chapter[1]))+'.1';
+    if(/^目[錄录]/.test(row))break;
+  }
+  return '1.1';
+}
 function chapterOptions(){
-  const link=$('chapter-role').value==='link';
+  const section=$('chapter-role').value==='section-link';
+  const link=$('chapter-role').value==='link'||section;
   $('chapter-picker').hidden=!link;
-  $('sub-number-row').hidden=$('chapter-role').value!=='2'||$('sub-number').readOnly;
+  $('sub-number-row').hidden=(!section&&$('chapter-role').value!=='2')||$('sub-number').readOnly;
   $('chapter-apply').disabled=link&&!$('chapter-destination').value;
 }
 $('chapter-role').onchange=chapterOptions;
 $('chapter-destination').onchange=chapterOptions;
-$('chapter').onclick=()=>{
+$('chapter').onclick=()=>prepareChapter(false);
+$('make-subentry').onclick=()=>prepareChapter(true);
+function prepareChapter(quick){
   if(composing)return;
   syncSheet();
   navAt=paragraph(draftText,cuts[sheet]+(manuscript.selectionStart||0));
@@ -1784,12 +1818,15 @@ $('chapter').onclick=()=>{
   const mark=draftNav[navAt],old=directoryRow(line);
   const label=old?old[2]:line.replace(/^#{1,3}\s+/,'');
   $('chapter-line').textContent=label;
-  const opts=[],matches=[],readStyleForNav=readStyle();
+  const opts=[],matches=[],similar=[],plain=[],readStyleForNav=readStyle();
   let chapter=0,part=0;
   eachLine(draftText,0,draftText.length,(tag,name,pos,c,row)=>{
     if(row===navAt)return;
     const level=navLevel(draftNav[row],tag,isVerse(readStyleForNav)&&verseMap.titles.has(row),draftText,row);
-    if(!level||!name.trim())return;
+    if(!level||!name.trim()){
+      if(!draftNav[row]&&row>navAt&&name.trim()&&!directoryRow(name)&&sectionKey(name)===sectionKey(label))plain.push(row);
+      return;
+    }
     name=navName(name,draftNav[row]);
     if(row<navAt){
       const num=name.match(numberedSection);
@@ -1803,25 +1840,45 @@ $('chapter').onclick=()=>{
       }
     }
     if(name.trim()===label)matches.push(row);
+    if(sectionKey(name)===sectionKey(label))similar.push(row);
     opts.push(new Option((level===2?'　':'')+name.trim()+' · 第 '+(locate(cuts,row)+1)+' 頁',String(row)));
   });
   const destination=$('chapter-destination');
+  for(const row of plain)opts.push(new Option(headingAt(draftText,row)+' · 第 '+(locate(cuts,row)+1)+' 頁',String(row)));
+  const candidates=matches.length?matches:similar.length?similar:plain;
+  const picked=mark?.target??(candidates.length===1?candidates[0]:undefined);
+  const suggested=mark?.number||label.match(numberedSection)?.[1]||
+    (picked!==undefined&&navName(headingAt(draftText,picked),draftNav[picked]).match(numberedSection)?.[1])||
+    sectionNumberBefore(draftText,navAt);
+  if(quick&&candidates.length<=1){
+    const target=picked===undefined?{}:{target:picked};
+    draftNav[navAt]={section:true,number:suggested,...target};
+    manuscript.focus();refreshDraft();
+    $('font-note').textContent=picked===undefined?'已套用小節目錄。未找到同名正文，可在「目錄設定」指定章節。':'已排為小節目錄並連結正文，儲存本書後生效。';
+    return;
+  }
   destination.replaceChildren(new Option('選擇章節',''),...opts);
-  destination.value=String(mark?.target??(matches.length===1?matches[0]:''));
+  destination.value=String(picked??'');
   $('chapter-help').textContent=opts.length?'依正文位置跳轉，兩邊的文字可以不同。':'請先在正文中將標題設為章或節。';
   $('sub-number').readOnly=numberedSection.test(label);
   $('sub-number').value=mark?.number??(mark||line.startsWith('### ')||$('sub-number').readOnly?'':(chapter||1)+'.'+(part+1));
   $('chapter-role').value=mark?.target!==undefined||(!mark&&old)?'link':String(mark?.level??(line.startsWith('### ')||numberedSection.test(label)?2:1));
+  if(quick||mark?.section){
+    $('chapter-role').value='section-link';
+    $('sub-number').value=suggested;
+    if(quick)$('chapter-help').textContent='有多個同名標題，請選擇要跳到的正文。';
+  }
   chapterOptions();
   $('chapter-panel').showModal();
 };
 $('chapter-apply').onclick=()=>{
   const role=$('chapter-role').value;
   const value=$('chapter-destination').value;
-  if(role==='link'&&!value)return;
+  const section=role==='section-link';
+  if((role==='link'||section)&&!value)return;
   const field=$('sub-number');
   field.setCustomValidity('');
-  if(role==='2'&&!field.readOnly&&field.value.trim()&&!/^\d{1,5}[.．]\d{1,5}$/.test(field.value.trim())){
+  if((role==='2'||section)&&!field.readOnly&&field.value.trim()&&!/^\d{1,5}[.．]\d{1,5}$/.test(field.value.trim())){
     field.setCustomValidity('請輸入如 1.1 的編號，或留空。');field.reportValidity();return;
   }
   if(role==='0'||role==='link'){
@@ -1832,6 +1889,7 @@ $('chapter-apply').onclick=()=>{
     const number=$('sub-number').value.trim().replace('．','.');
     if(number)draftNav[navAt].number=number;
   }
+  if(section)draftNav[navAt]={section:true,target:Number(value),number:field.value.trim().replace('．','.')||sectionNumberBefore(draftText,navAt)};
   $('chapter-panel').close();
   manuscript.focus();refreshDraft();
   $('font-note').textContent=(role==='link'?'已連結到正文':role==='0'?'已移除目錄設定':'已加入章節目錄')+'，儲存本書後生效。';
@@ -2039,7 +2097,10 @@ function readArchive(data) {
         book.outline={};
         for(const [k,mark] of Object.entries(outline)){
           if(!valid(+k)||String(+k)!==k||!mark)throw Error();
-          if([0,1,2].includes(mark.level)){
+          if(mark.section===true&&typeof mark.number==='string'&&/^\d{1,5}[.．]\d{1,5}$/.test(mark.number)){
+            book.outline[k]={section:true,number:mark.number};
+            if(valid(mark.target)&&mark.target!==+k)book.outline[k].target=mark.target;
+          }else if([0,1,2].includes(mark.level)){
             book.outline[k]={level:mark.level};
             if(mark.level===2&&typeof mark.number==='string'&&/^\d{1,5}\.\d{1,5}$/.test(mark.number))book.outline[k].number=mark.number;
           }
