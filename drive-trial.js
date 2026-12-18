@@ -40,30 +40,73 @@ driveTrial=(()=>{
     try{await fn();}catch(e){message(explain(e));}
     finally{busy=false;if(waiting&&!opened)schedule();}
   }
+  const transport=msg=>Object.assign(failure(msg),{transport:true});
+  const checkedURL=(value,label)=>{
+    try{const u=new URL(value);if(u.protocol==='https:')return u.href;}catch{}
+    throw failure(label+'未取得有效網址。');
+  };
   async function api(path,options={}){
     const url=new URL(path,graph);
     if(url.origin!=='https://graph.microsoft.com'||!url.pathname.startsWith('/v1.0/'))throw failure('無效的檔案位址。');
     let auth;
     try{auth=await app.acquireTokenSilent({account,scopes});}
     catch{throw failure('無法取得授權，請檢查網路或重新登入。');}
-    const res=await fetch(url.href,{...options,redirect:'error',cache:'no-store',credentials:'omit',
-      headers:{Authorization:'Bearer '+auth.accessToken,...options.headers}});
+    let res;try{res=await fetch(url.href,{...options,redirect:'error',cache:'no-store',credentials:'omit',
+      headers:{Authorization:'Bearer '+auth.accessToken,...options.headers}});}catch{throw transport((options.method==='PUT'?'上傳':'OneDrive 請求')+'沒有收到回應。');}
     if(!res.ok)throw failure(({
       401:'授權已失效，請重新登入。',403:'請核對 OneDrive 帳戶與 Files.ReadWrite.AppFolder 權限。',
       404:'找不到雲端檔案或資料夾，請重新整理。',409:'檔案已存在，請重新整理。',
       412:'另一台裝置已修改這本書。未覆寫雲端版本，請先匯出編輯稿。',
       429:'請稍候再試。',507:'OneDrive 空間不足。'
     }[res.status]||'OneDrive 暫時無法使用。')+' ('+res.status+')');
-    return res.json();
+    try{return await res.json();}catch{throw transport('OneDrive 回應不完整。');}
   }
   const item=id=>'items/'+encodeURIComponent(id);
-  async function read(id){
-    const info=await api(item(id)+'?$select=id,eTag,size,@microsoft.graph.downloadUrl');
-    const url=new URL(info['@microsoft.graph.downloadUrl']);
-    if(url.protocol!=='https:'||info.size>100000000)throw failure('此檔案不適合在線上開啟。');
-    const res=await fetch(url.href,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
-    if(!res.ok)throw failure('下載失敗，請重新整理。');
-    return {data:await res.json(),tag:info.eTag};
+  const metadata=id=>api(item(id)+'?$select=id,eTag,size,file,@microsoft.graph.downloadUrl');
+  async function read(id,info){
+    info=info||await metadata(id);
+    if(!info['@microsoft.graph.downloadUrl'])info=await api(item(id));
+    const url=checkedURL(info['@microsoft.graph.downloadUrl'],'下載');
+    if(info.size>100000000)throw failure('此檔案不適合在線上開啟。');
+    let res;
+    try{res=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});}
+    catch{throw transport('無法從 OneDrive 下載書檔。');}
+    if(!res.ok)throw transport('下載失敗（HTTP '+res.status+'）。');
+    try{return {data:await res.json(),tag:info.eTag};}
+    catch{throw failure('下載內容不是完整的 JSON 書檔。');}
+  }
+  async function verify(saved,data){
+    const info=await metadata(saved.id);
+    if(!info.eTag)throw failure('雲端檔案缺少版本號，請重新整理。');
+    const expected=JSON.stringify(data);
+    const hash=info.file?.hashes?.sha1Hash;
+    if(hash&&/^[0-9a-f]{40}$/i.test(hash)){
+      const bytes=new TextEncoder().encode(expected);
+      const local=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+      if(info.size===bytes.length&&hash.toLowerCase()===local)return info.eTag;
+    }
+    const check=await read(saved.id,info);
+    if(JSON.stringify(check.data)!==expected)throw failure('讀回內容不一致，已保留本機書檔。');
+    return info.eTag;
+  }
+  // Use the pre-authorized upload URL without forwarding the Graph access token.
+  async function multipart(name,data){
+    const session=await api(item(root)+':/'+encodeURIComponent(name)+':/createUploadSession',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({item:{name,'@microsoft.graph.conflictBehavior':'fail'}})
+    });
+    const url=checkedURL(session.uploadUrl,'分段上傳');
+    const bytes=new TextEncoder().encode(JSON.stringify(data)),step=320*1024;
+    for(let off=0;off<bytes.length;off+=step){
+      const end=Math.min(off+step,bytes.length);
+      let res;
+      try{res=await fetch(url,{method:'PUT',credentials:'omit',referrerPolicy:'no-referrer',
+        headers:{'Content-Range':'bytes '+off+'-'+(end-1)+'/'+bytes.length},body:bytes.slice(off,end)});}
+      catch{throw transport('分段上傳中斷。');}
+      if(!res.ok)throw failure('分段上傳失敗（HTTP '+res.status+'）。');
+      if(end===bytes.length){const file=await res.json();if(file.id)return file;}
+    }
+    throw failure('分段上傳未完成。');
   }
   const upload=(path,data,headers={})=>api(path,{method:'PUT',headers:{'Content-Type':'text/plain',...headers},body:JSON.stringify(data)});
   const pathFor=name=>item(root)+':/'+encodeURIComponent(name)+':/content';
@@ -71,16 +114,22 @@ driveTrial=(()=>{
   function archive(book,pos=0){
     const a=bookArchive(book);
     a.progress={[book.id]:pos};
-    readArchive(a);
+    try{readArchive(a);}catch{throw failure('本機書檔的排版資料無法通過檢查。');}
     return a;
   }
   async function add(book,pos=0){
     const data=archive(book,pos);
     if(new Blob([JSON.stringify(data)]).size>100000000)throw failure('書檔超過線上閱讀大小限制。');
-    const result=await upload(pathFor(nameFor(book))+'?@microsoft.graph.conflictBehavior=fail',data);
-    const check=await read(result.id);
-    if(JSON.stringify(check.data)!==JSON.stringify(data))throw failure('雲端內容核對失敗，請勿刪除原檔。');
-    return {...result,eTag:check.tag};
+    const name=nameFor(book);
+    let result;
+    try{result=await upload(pathFor(name)+'?@microsoft.graph.conflictBehavior=fail',data);}
+    catch(e){
+      if(!e.transport||navigator.onLine===false)throw e;
+      await list();
+      result=remote.get(book.id)?.f||await multipart(name,data);
+    }
+    try{return {...result,eTag:await verify(result,data)};}
+    catch(e){throw failure('上傳後核對失敗。'+(e.safe?e.message:'請重新整理再核對。'));}
   }
   async function fetchBook(id){
     const {f,marker}=remote.get(id);
@@ -176,7 +225,7 @@ driveTrial=(()=>{
   });
   el('more').onclick=()=>el('menu').showModal();
   el('menu').addEventListener('click',e=>{if(e.target.closest('button')&&!e.target.closest('[data-close]'))el('menu').close();},true);
-  el('refresh').onclick=()=>action(async()=>{message('正在更新…');await list();});
+  el('refresh').onclick=()=>action(async()=>{message('正在更新…');await list();schedule(100);});
   function schedule(delay=1000){
     if(!allowed())return;
     if(delay>=30000&&backupTimer)return;
@@ -189,30 +238,48 @@ driveTrial=(()=>{
       action(backup);
     },delay);
   }
+  async function reconcile(file,book,pos,hash){
+    const {data,tag}=await read(file.id);
+    if(!tag||data?.format!=='camellia-hill-v2'||data.books?.length!==1||
+      JSON.stringify(data.books[0])!==JSON.stringify(book)||data.progress?.[book.id]!==pos)return false;
+    mark(book.id,{owner:identity(),file:file.id,tag,hash,pos});
+    return true;
+  }
   async function backup(){
     const all=await storedBooks();
     const active=all.filter(b=>!b.deletedAt&&!b.removedSample);
     if(!active.length){message('');return;}
-    let count=0,conflicts=0,failed=0,error='';
+    let count=0,conflicts=0,failed=0;
+    const errors=new Set();
     const positions=setting('jj-progress',progress),defaults=setting('hill-layout',defaultLayout);
     for(const b of active){
       if(!allowed())return;
       const id=cloudID(b),pos=positions[b.id]||0;
       const book={...b,id,layout:layoutOf(b.layout||defaults)};
       if(isSample(b)&&book.edited===undefined)book.edited=displayText(b);
+      let stage='整理本機書檔';
       try{
         const hash=await digest(book);
         const old=stateOf(id),file=remote.get(id)?.f;
         if(old?.hash===hash&&old.pos===pos&&old.owner===identity())continue;
         if(!file&&old?.owner===identity()){conflicts++;continue;}
-        if(file&&(!old?.tag||old.owner!==identity()||old.file!==file.id)){conflicts++;continue;}
+        stage='核對既有雲端書檔';
+        if(file&&(!old?.tag||old.owner!==identity()||old.file!==file.id)){
+          if(await reconcile(file,book,pos,hash))count++;else conflicts++;
+          continue;
+        }
         if(!allowed())return;
         message('正在備份《'+titleOf(book)+'》…');
+        stage='上傳書檔';
         let saved;
         if(!file)saved=await add(book,pos);
         else{
           const info=await api(item(file.id)+'?$select=eTag');
-          if(info.eTag!==old.tag){conflicts++;continue;}
+          if(info.eTag!==old.tag){
+            stage='核對雲端版本';
+            if(await reconcile(file,book,pos,hash))count++;else conflicts++;
+            continue;
+          }
           if(!allowed())return;
           if(old.hash===hash){
             const marker=await upload(pathFor('place-'+id+'.json'),{tag:old.tag,pos});
@@ -224,16 +291,18 @@ driveTrial=(()=>{
           if(!allowed())return;
           if(new Blob([JSON.stringify(data)]).size>100000000)throw failure('書檔超過線上閱讀大小限制。');
           saved=await upload(item(file.id)+'/content',data,{'If-Match':old.tag});
-          const check=await read(file.id);
-          if(JSON.stringify(check.data)!==JSON.stringify(data))throw failure('讀回核對失敗。');
-          saved.eTag=check.tag;
+          stage='上傳後核對';
+          saved.eTag=await verify(file,data);
         }
         mark(id,{owner:identity(),file:saved.id,tag:saved.eTag,hash,pos});
         count++;
-      }catch(e){failed++;error=explain(e);}
+      }catch(e){
+        failed++;
+        errors.add(e.safe?e.message:stage+'失敗（'+(e.name||'Error')+'）。');
+      }
     }
-    if(count)await list();
-    if(failed||conflicts)message((count?'已備份 '+count+' 本。':'')+(conflicts?conflicts+' 本雲端版本有變動，未覆寫。':'')+(failed?failed+' 本未完成備份。'+error:''));
+    if(count||failed){try{await list();}catch(e){if(!failed)throw e;}}
+    if(failed||conflicts)message((count?'已備份 '+count+' 本。':'')+(conflicts?conflicts+' 本雲端版本有變動，未覆寫。':'')+(failed?failed+' 本未完成備份。'+[...errors].join(' '):''));
     else if(count)message('已備份並核對 '+count+' 本藏書。',true);
     else message('');
   }
