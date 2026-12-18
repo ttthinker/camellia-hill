@@ -3502,7 +3502,7 @@ function isFrontMatterCandidate(b){
   return !b.deletedAt&&b.directoryRevision!==3&&typeof b.edited==='string'&&
     /政治到哲[學学]/.test((b.title||'')+b.edited.slice(0,200)+(b.content||'').slice(0,200));
 }
-async function prefaceEdition(records){
+async function prefaceEdition(records,saveVerified=false){
   const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),v=>v.toString(16).padStart(2,'0')).join('');
   const normalize=text=>text.replace(/===== Page \d+ \/ 247 =====|\s/g,'');
   for(const original of records.filter(isFrontMatterCandidate)){
@@ -3510,10 +3510,14 @@ async function prefaceEdition(records){
     if(b.edited.length===269437&&!b.pageBreaks?.length)b=await applyDirectoryRevision([b])||b;
     const s=b.edited;
     // Headings may be stored as markdown, plain lines or editor marks.
+    // A manual break may introduce a heading immediately after punctuation.
+    // Preserve all source offsets when treating that boundary as a line start.
+    const hard=(b.pageBreaks||[]).filter(p=>p>0&&p<30000&&s[p-1]!=='\n'&&s[p]==='#');
+    const lines=hard.reduce((text,p)=>text.slice(0,p-1)+'\n'+text.slice(p),s.slice(0,31000));
     const heading=(pattern,from=0)=>{
       const re=/^[ \t　]*(?:#{1,3}[ \t　]*)?([^\n\r]+)$/gm;
       re.lastIndex=from;
-      for(let m;(m=re.exec(s))&&m.index<30000;){
+      for(let m;(m=re.exec(lines))&&m.index<30000;){
         if(m[1].includes('\t')||b.outline?.[m.index]?.target!=null)continue;
         if(pattern.test(m[1].replace(/\s/g,'')))return m.index;
       }
@@ -3540,12 +3544,14 @@ async function prefaceEdition(records){
       proof='## 前言\n'+patch.map(x=>typeof x==='number'?String.fromCodePoint(x):src.slice(x[0],x[1])).join('')+'\n\n';
       if(await hash(proof)!=='9a4752c5687ccb4be45358a4271fe4b56b43ff5517648d11f2ae20d57ad892fb')continue;
     }
-    const edited=s.slice(0,toc)+proof+s.slice(toc,pre)+s.slice(chapter);
-    const nextChapter=chapter+proof.length-(chapter-pre);
-    const move=p=>p<toc?p:p<pre?p+proof.length:p<chapter?toc:p+nextChapter-chapter;
+    const gap=s[toc-1]==='\n'?'':'\n';
+    const newPre=toc+gap.length,shift=gap.length+proof.length,newToc=toc+shift;
+    const edited=s.slice(0,toc)+gap+proof+s.slice(toc,pre)+s.slice(chapter);
+    const nextChapter=newToc+pre-toc;
+    const move=p=>p<toc?p:p<pre?p+shift:p<chapter?newPre:p+nextChapter-chapter;
     const kept=p=>p<pre||p>=chapter;
-    const ranges=[[0,toc,0],[toc,pre,proof.length],[chapter,s.length,nextChapter-chapter]];
-    const runs=[[toc+3,toc+5,'宋體',26],[toc+6,toc+proof.length-2,'宋體',20]];
+    const ranges=[[0,toc,0],[toc,pre,shift],[chapter,s.length,nextChapter-chapter]];
+    const runs=[[newPre+3,newPre+5,'宋體',26],[newPre+6,newPre+proof.length-2,'宋體',20]];
     for(const [l,r,...style] of b.runs||[])for(const [a,z,d] of ranges){
       const i=Math.max(l,a),j=Math.min(r,z);
       if(i<j)runs.push([i+d,j+d,...style]);
@@ -3553,21 +3559,39 @@ async function prefaceEdition(records){
     runs.sort((a,b)=>a[0]-b[0]);
     const align={},outline={};
     for(const [k,v] of Object.entries(b.align||{}))if(kept(+k))align[move(+k)]=v;
-    align[toc]='center';
+    align[newPre]='center';
     for(const [k,v] of Object.entries(b.outline||{}))if(kept(+k))
       outline[move(+k)]=Number.isInteger(v.target)?{...v,target:move(v.target)}:v;
-    const pageBreaks=[...new Set([general,toc,toc+proof.length,nextChapter,...(b.pageBreaks||[]).filter(kept).map(move)])].filter(x=>x>0).sort((a,b)=>a-b);
+    const pageBreaks=[...new Set([general,newPre,newToc,nextChapter,...(b.pageBreaks||[]).filter(kept).map(move)])].filter(x=>x>0).sort((a,b)=>a-b);
     const pageJoins=[];
     for(const [l,r,m] of b.pageJoins||[])for(const [a,z,d] of ranges)
-      if(l>=a&&r<=z)pageJoins.push([l+d,r+d,m?m+d:0]);
-    return {...b,edited,align,outline,pageBreaks,pageJoins,runs,directoryRevision:3};
+      if(l>=a&&r<=z)pageJoins.push([l+d,r===toc?newPre:r+d,m?m+d:0]);
+    const view={...b,edited,align,outline,pageBreaks,pageJoins,runs,directoryRevision:3};
+    if(saveVerified&&await hash(original.id+'\n'+s)==='fc1d3c1432605076a8c7ef3b9d76028174f4db41fc2d1e4eaab8ef8bbf8f1d61'){
+      readArchive({format:'camellia-hill-v2',date:new Date().toISOString(),categories:[view.category],books:[view],progress:{}});
+      const conn=await db;
+      await new Promise((resolve,reject)=>{
+        const tx=conn.transaction(['books','meta'],'readwrite'),store=tx.objectStore('books');
+        tx.onabort=()=>reject(tx.error);tx.oncomplete=resolve;
+        const req=store.get(original.id);
+        req.onsuccess=()=>{
+          if(JSON.stringify(req.result)!==JSON.stringify(original)){tx.abort();return;}
+          tx.objectStore('meta').put(original,'before-foreword-'+original.id+'-'+Date.now());
+          store.put(view);
+        };
+      });
+      Object.assign(original,view);
+      return original;
+    }
+    return view;
   }
   return null;
 }
-const editionRequested=/(?:^|[?&])edition=foreword[23](?:&|$)/.test(window.location?.search||'');
+const saveForeword=window.location?.search==='?edition=foreword4';
+const editionRequested=saveForeword||/(?:^|[?&])edition=foreword[23](?:&|$)/.test(window.location?.search||'');
 storedBooks().then(stored => {
   if(!editionRequested)return {stored,edition:null};
-  return prefaceEdition(stored).catch(()=>null).then(edition=>({stored,edition}));
+  return prefaceEdition(stored,saveForeword).catch(()=>null).then(edition=>({stored,edition}));
 }).then(({stored,edition})=>{
   shelfReady=true;
   driveTrial?.schedule();
@@ -3585,6 +3609,7 @@ storedBooks().then(stored => {
   if(edition){
     currentCategory=edition.category;
     openBook(edition,edition.edited.indexOf('## 前言'));
+    if(saveForeword&&stored.includes(edition))queueBackup();
     history.replaceState(null,'',location.pathname);
   }else if(editionRequested){
     const ready=stored.find(b=>!b.deletedAt&&b.edited?.includes('## 前言')&&b.edited.indexOf('## 前言')<b.edited.indexOf('## 目錄')&&/政治到哲[學学]/.test(b.title));
