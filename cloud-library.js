@@ -84,25 +84,27 @@ driveTrial=(()=>{
     return info.eTag;
   }
   // Use the pre-authorized upload URL without forwarding the Graph access token.
-  async function multipart(name,data){
+  async function multipart(name,data,proof=false,check=()=>{}){
     const session=await api(item(root)+':/'+encodeURIComponent(name)+':/createUploadSession',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({item:{name,'@microsoft.graph.conflictBehavior':'fail'}})
+      body:JSON.stringify({item:{name,'@microsoft.graph.conflictBehavior':proof?'replace':'fail'}})
     });
     const url=checkedURL(session.uploadUrl,'分段上傳');
-    const bytes=new TextEncoder().encode(JSON.stringify(data)),step=320*1024;
-    for(let off=0;off<bytes.length;off+=step){
-      const end=Math.min(off+step,bytes.length);
+    const bytes=proof?data:new TextEncoder().encode(JSON.stringify(data)),step=320*1024*(proof?20:1);
+    const total=proof?bytes.size:bytes.length;
+    for(let off=0;off<total;off+=step){
+      check(off,total);
+      const end=Math.min(off+step,total);
       let res;
       try{res=await fetch(url,{method:'PUT',credentials:'omit',referrerPolicy:'no-referrer',
-        headers:{'Content-Range':'bytes '+off+'-'+(end-1)+'/'+bytes.length},body:bytes.slice(off,end)});}
+        headers:{'Content-Range':'bytes '+off+'-'+(end-1)+'/'+total},body:bytes.slice(off,end)});}
       catch{throw transport('分段上傳中斷。');}
       if(!res.ok)throw failure('分段上傳失敗（HTTP '+res.status+'）。');
-      if(end===bytes.length){const file=await res.json();if(file.id)return file;}
+      if(end===total){const file=await res.json();if(file.id)return file;}
     }
     throw failure('分段上傳未完成。');
   }
-  async function uploadProof(book,name,file){
+  async function uploadProof(book,name,file,progress=()=>{}){
     const state=opened;
     if(!state||state.book!==book||state.owner!==owner()||!uuid.test(book.id)||name!=='proof-'+book.id+'.pdf'||file.type!=='application/pdf'||!file.size)
       throw failure('請重新開啟 OneDrive 書籍。');
@@ -113,7 +115,11 @@ driveTrial=(()=>{
         throw failure('雲端書籍已變動，請重新整理後再校對。');
     };
     await verify();
-    const saved=await api(pathFor(name)+'?@microsoft.graph.conflictBehavior=replace',{
+    progress(0,file.size);
+    const saved=file.size>16*1024*1024?await multipart(name,file,true,(off,total)=>{
+      if(state!==opened||state.owner!==owner()||state.tag!==tag)throw failure('雲端書籍已變動。');
+      progress(off,total);
+    }):await api(pathFor(name)+'?@microsoft.graph.conflictBehavior=replace',{
       method:'PUT',headers:{'Content-Type':'application/pdf'},body:file
     });
     if(!saved?.id||saved.name!==name||saved.size!==file.size)throw failure('無法核實校樣大小，請重試。');
