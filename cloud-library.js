@@ -431,6 +431,7 @@ driveTrial=(()=>{
   action(init);
   return {
     open:openRemote,importBooks,purge,
+    sourceName:b=>opened?.book===b?remote.get(b.id)?.f?.name:undefined,
     update:(b,fields)=>change([{id:b.id,fields}],categories),
     reorganize:(entries,next)=>change(entries.map(b=>({id:b.id,fields:{category:b.category}})),next),
     owns:b=>!!opened&&opened.book===b,ratio:()=>opened.pos,
