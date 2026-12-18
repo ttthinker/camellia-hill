@@ -492,6 +492,41 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 #options summary{cursor:pointer;margin-bottom:12px;font-weight:bold}
 @media(max-width:740px){#desk{grid-template-columns:minmax(0,1fr);grid-template-rows:32% minmax(0,1fr)}#options{padding-right:2px}#options #manuscript{height:23dvh}}
 </style>
+<style id="front-css">
+.front{
+ --stock:#faf5e8;--type:#233f35;--vine:#51715c;--rose:#aa3743;--edge:#b59a68;
+ position:absolute;inset:0;container-type:size;overflow:hidden;direction:ltr;writing-mode:horizontal-tb;
+ color:var(--type);background:radial-gradient(ellipse at 52% 44%,transparent 36%,#a7895014),var(--stock);
+ font:400 16px/1.5 var(--serif,serif);letter-spacing:normal;white-space:normal;text-align:center
+}
+.night #page .front,.night #proof:not(.original) .front,.front.dark{
+ --stock:#152f3e;--type:#f0e9d7;--vine:#96b9b5;--rose:#ed8792;--edge:#b7a381
+}
+.front:before,.front:after{content:"";position:absolute;inset:4cqh 3.4cqw;border:1px solid var(--edge);opacity:.62;pointer-events:none}
+.front:after{inset:calc(4cqh + 4px) calc(3.4cqw + 4px);opacity:.26}
+.front .bough{position:absolute;bottom:0;left:0;width:30%;max-width:46cqh;height:auto;color:var(--vine)}
+.front .bud{top:0;left:auto;right:0;bottom:auto;transform:rotate(180deg);width:24%;max-width:34cqh;opacity:.78}
+.front .bloom{color:var(--rose)}
+.front .inscription{position:absolute;inset:14% 21% 20%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3.4cqmin}
+.front .inscription>*{flex:none;max-inline-size:100%;margin:0;overflow-wrap:anywhere;text-wrap:balance}
+.front h1{font:400 1em/1.38 var(--serif,serif);letter-spacing:.095em}
+.front .by{font-size:.43em;letter-spacing:.16em;line-height:1.65}
+.front .by:before{content:"";display:block;inline-size:2.8em;block-size:1px;background:var(--edge);margin:0 auto 1.3em;margin-block:0 1.3em;margin-inline:auto}
+.front .upright{writing-mode:vertical-rl}
+.front .upright h1{font-family:var(--title,"Kaiti TC",serif);letter-spacing:.15em}
+.front .latin h1{font-family:Georgia,"Times New Roman",serif;line-height:1.12;letter-spacing:.018em}
+.front .latin .by{font:italic .45em/1.42 Georgia,serif;letter-spacing:.04em}
+.front .imprint{position:absolute;bottom:7.6%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.7em;font:400 clamp(9px,2.3cqmin,17px)/1.3 var(--title,serif);letter-spacing:.28em;white-space:nowrap}
+.front .imprint svg{width:1.8em;height:1.8em;color:var(--rose);border:1px solid;border-radius:14%;transform:rotate(-4deg)}
+</style>
+<style>
+#options[data-front="true"]>:not(#front-mode,#book-settings,#edit-note),
+#options[data-front="true"] #book-settings>:not(.book-fields,.front-check){display:none}
+#options[data-front="true"] #book-settings{border:none}
+#options #front-mode{margin:0 0 10px}
+#options .front-check{gap:8px}
+#reader:has(.front):after{display:none}
+</style>
 <dialog id="studio"  aria-labelledby="studio-title">
   <div class="tools"><h2 id="studio-title">編輯與排版</h2><button id="discard" class="outline">取消</button><button id="commit" class="primary">儲存本書</button></div>
   <div id="desk"><section id="options">
@@ -503,12 +538,14 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
     </div>
     <label id="flow-label">本書排版<select id="flow"><option>直排</option><option>橫排</option><option>英文橫排</option><option>英文詩集</option></select></label>
     <div id="global-size"><span>全書字號</span><input type="hidden" id="range-size"><button type="button" class="outline" id="smaller" aria-label="縮小全書字號">A−</button><button type="button" class="outline" id="larger" aria-label="放大全書字號">A＋</button></div>
+    <button class="outline" type="button" id="front-mode">封面排版</button>
     <button class="outline" type="button" id="paper-view">預覽原紙色</button>
     <div class="sheet-tools" aria-label="段落對齊"><button class="outline" id="align-start">靠前</button><button class="outline" id="align-center">居中</button><button class="outline" id="align-end">靠後</button><button class="outline" id="align-justify">兩端對齊</button><button class="quiet" id="align-auto">預設</button></div>
     <div id="font-note" role="status"></div>
     <textarea id="manuscript" aria-label="本頁正文" spellcheck="false"></textarea>
     <div class="sheet-tools"><button id="chapter" type="button" class="outline" aria-haspopup="dialog">目錄</button><button id="manual-page" type="button" class="outline" title="游標之後的文字從下一頁開始">在此分頁</button><button id="join-page" type="button" class="outline" title="把本頁開頭至游標的文字併入上一頁">併入上一頁</button><button id="repage" class="outline">重新分頁</button></div>
-    <details><summary>全書排版與書籍資料</summary>
+    <details id="book-settings"><summary>全書排版與書籍資料</summary>
+    <label class="tick front-check"><input type="checkbox" id="use-front">在正文前顯示封面</label>
     <div class="book-fields">
     <label>書名<span><input id="ename" maxlength="200" placeholder="未命名書籍"><button type="button" class="quiet" data-erase="ename">清空書名</button></span></label>
     <label>作者<span><input id="eauthor" maxlength="160" placeholder="可留空"><button type="button" class="quiet" data-erase="eauthor">清空作者</button></span></label>
@@ -1369,6 +1406,53 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
 }
 function displayText(book){return book.edited ?? (book.traditional||isEnglish(book.layout) ? book.content : traditional(book.content));}
 const studio=$('studio'), manuscript=$('manuscript');
+// A cover is a view before page one. It never enters manuscript offsets.
+let editingFront=false,showingFront=false;
+function coverHTML(b){
+  const title=titleOf(b),author=b.author?.trim();
+  const latin=isEnglish(b.layout)||!/[\u3000-\u9fff]/.test(title);
+  const mode=latin?'latin':isVertical(b.layout)?'upright':'';
+  const seal='<path d="M28 39C17 45 5 35 11 25Q4 10 22 13C25 2 43 3 45 16C60 14 62 30 51 34Q50 45 36 41L28 39ZM23 13Q30 13 31 22M45 16L39 22Q53 18 51 34M11 25Q16 20 23 25M26 37C14 32 20 17 29 24Q33 13 40 23C50 26 43 40 34 36Q30 40 26 37ZM24 28Q30 34 39 27M32 40Q32 51 23 59M29 51Q42 40 56 48Q46 61 29 51ZM30 51L46 49M26 53Q13 54 7 43Q22 42 26 53L15 47"/><path stroke-width="3" d="M30 27h.2M34 25h.2M37 27h.2"/>';
+  const leaf='<path d="M0 0Q13 -23 54 -13Q31 10 0 0M0 0Q23 -8 44 -11" fill="currentColor" fill-opacity=".12"/>';
+  const leaves=[[27,139,-80],[43,127,7],[66,101,-104],[79,84,-22],[93,63,-67],[121,119,4],[151,102,-52],[47,178,-14],[90,164,12]];
+  const spray='<path d="M-9 176Q60 126 97 55M40 128Q113 131 161 94M-5 207Q54 165 112 161M88 71Q109 40 142 34M108 122L127 94"/>'+
+    leaves.map(([x,y,a],i)=>'<g transform="translate('+x+' '+y+') rotate('+a+') scale('+(i%3===0 ? .84 : 1)+')">'+leaf+'</g>').join('')+
+    '<g class="bloom" stroke-width="1.4"><g transform="translate(83 48) rotate(-23) scale(1.06) translate(-32 -26)">'+seal+'</g><g transform="translate(135 79) rotate(26) scale(.72) translate(-32 -26)">'+seal+'</g><path d="M142 34Q141 16 162 19Q160 37 142 34M142 34L155 23M113 161Q118 140 135 152Q133 167 113 161" fill="currentColor" fill-opacity=".21"/></g>';
+  const art=cls=>'<svg xmlns="http://www.w3.org/2000/svg" class="bough '+cls+'" viewBox="0 0 224 210" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+spray+'</svg>';
+  const max=latin?10:8;
+  const em=Math.min(max,Math.sqrt((latin?6200:3900)/Math.max(1,Array.from(title).length+(author?.length||0)*.25)));
+  return '<header data-hill-cover="1" class="front'+(b.layout.paper==='夜間'?' dark':'')+'">'+art('')+art('bud')+
+    '<div class="inscription '+mode+'" style="font-size:2em;font-size:'+em+'cqmin"><h1>'+xml(title)+'</h1>'+
+    (author?'<div class="by">'+xml(author)+'</div>':'')+'</div>'+
+    '<div class="imprint"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 72 72" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'+seal+'</svg>海榴書房</div></header>';
+}
+function paintFront(body,book){
+  body.style.cssText='position:absolute;inset:0;width:100%;height:100%;padding:0;writing-mode:horizontal-tb';
+  body.innerHTML=coverHTML(book);
+  const box=body.querySelector('.inscription');
+  if(!box?.clientWidth||!box.clientHeight)return;
+  const fits=()=>box.scrollHeight<=box.clientHeight+1&&box.scrollWidth<=box.clientWidth+1;
+  if(fits())return;
+  let lo=4,hi=parseFloat(getComputedStyle(box).fontSize);
+  for(let i=0;i<7;i++){
+    const mid=(hi+lo)/2;
+    box.style.fontSize=mid+'px';
+    if(fits())lo=mid;else hi=mid;
+  }
+  box.style.fontSize=lo+'px';
+}
+function frontMode(active){
+  editingFront=active;
+  $('options').setAttribute('data-front',String(active));
+  $('front-mode').textContent=active?'返回正文':'封面排版';
+  $('front-mode').setAttribute('aria-pressed',String(active));
+  $('book-settings').open=active;
+  $('options').scrollTop=0;
+  refreshDraft();
+}
+$('front-mode').onclick=()=>frontMode(!editingFront);
+$('use-front').onchange=()=>frontMode($('use-front').checked);
+
 let beforeDraft, previewTimer;
 for(const [key,[name,min,max,step]] of Object.entries(scales)){
   if(key==='size')continue;
@@ -1397,6 +1481,7 @@ document.querySelectorAll('[data-erase]').forEach(button=>{
   button.onclick=()=>{
     const input=$(button.dataset.erase);
     input.value='';
+    if(editingFront&&studio.open)refreshDraft();
     input.focus();
   };
 });
@@ -1596,11 +1681,12 @@ function syncSheet(){
 function draftBook(){
   syncSheet();
   if(!draftText.trim())throw Error('請填寫正文。');
-  return {...currentBook,...metadata('ename','eauthor'),edited:draftText,runs:fonts,align,outline:{...draftNav},pageBreaks:[...manualCuts],pageJoins:joinedPages.map(j=>j.slice()),layout:readStyle()};
+  return {...currentBook,front:!!$('use-front').checked,...metadata('ename','eauthor'),edited:draftText,runs:fonts,align,outline:{...draftNav},pageBreaks:[...manualCuts],pageJoins:joinedPages.map(j=>j.slice()),layout:readStyle()};
 }
 function refreshDraft(refit=false){
   clearTimeout(previewTimer);
   const style=readStyle(),start=cuts[sheet];
+  if(editingFront)return paintFront($('draft'),{...metadata('ename','eauthor'),layout:style});
   const prior=draftText.slice(Math.max(0,start-48),start);
   const display=scanText(prior+buffer,style,draftText);
   let end=display.length;
@@ -1717,7 +1803,7 @@ $('sheet-no').onchange=e=>goSheet((parseInt(e.target.value,10)||1)-1);
 studio.onkeydown=e=>{
   if(e.isComposing)return;
   if(e.key==='Enter'&&e.target===$('sheet-no')){e.preventDefault();e.target.blur();}
-  if(e.key==='PageUp'||e.key==='PageDown'){
+  if(!editingFront&&(e.key==='PageUp'||e.key==='PageDown')){
     e.preventDefault();goSheet(sheet+(e.key==='PageUp'?-1:1));
   }
 };
@@ -1738,7 +1824,7 @@ function styleSelection(property){
   $('font-note').textContent='已套用'+(property==='face'?(f||'全書字體'):(z?z+' px':'全書字號'))+'，可在預覽中查看。';
   manuscript.focus();refreshDraft(property==='size');queueLayout();
 };
-function draftKey(){return JSON.stringify([$('ename').value,$('eauthor').value,draftText,fonts,align,manualCuts,joinedPages,draftNav,readStyle(),$('as-default').checked]);}
+function draftKey(){return JSON.stringify([$('use-front').checked,$('ename').value,$('eauthor').value,draftText,fonts,align,manualCuts,joinedPages,draftNav,readStyle(),$('as-default').checked]);}
 let previousType,previousFlow,previousEnglish,draftSize;
 function resizeDraft(size){
   fonts=scaledRuns(fonts,draftSize,size);
@@ -1762,11 +1848,18 @@ $('edit').onclick=()=>{
   for(const key of Object.keys(scales))$('range-'+key).value=look[key];
   $('as-default').checked=false;
   $('edit-note').textContent='';
+  $('use-front').checked=!!currentBook.front;
+  editingFront=false;
+  $('book-settings').open=false;
+  $('options').setAttribute('data-front','false');
+  $('front-mode').textContent='封面排版';
+  $('front-mode').setAttribute('aria-pressed','false');
   beforeDraft=draftKey();
   $('proof').classList?.remove('original');
   $('paper-view').textContent='預覽原紙色';
   studio.showModal();
   loadSheet(readerIndex);manuscript.setSelectionRange?.(0,0);updateManual();
+  if(showingFront)frontMode(true);
 };
 $('verse-preview').onclick=()=>{
   $('edit').onclick();
@@ -1776,6 +1869,7 @@ $('verse-preview').onclick=()=>{
 manuscript.oncompositionstart=()=>{composing=true;stopLayout();clearTimeout(previewTimer);};
 manuscript.oncompositionend=()=>{composing=false;pendingRange=null;studio.oninput({target:manuscript});};
 studio.oninput=e=>{
+  if(editingFront&&(e.target===$('ename')||e.target===$('eauthor'))){refreshDraft();return;}
   if(e.target===$('flow')){
     const style=readStyle();
     if(!isEnglish({flow:previousFlow})&&isEnglish(style))previousType=style;
@@ -2030,7 +2124,8 @@ $('commit').onclick=async()=>{
     await storeBooks([book]);
     Object.assign(currentBook,book);
     if(makeDefault){defaultLayout=book.layout;save('hill-layout',defaultLayout);}
-    studio.close();openBook(currentBook,cuts[sheet]);remember();queueBackup();
+    const front=editingFront&&book.front&&sheet===0;
+    studio.close();openBook(currentBook,front?-1:cuts[sheet]);remember();queueBackup();
   }catch(err){$('edit-note').textContent='無法儲存。'+err.message;$('edit-note').scrollIntoView();}
   finally{$('commit').disabled=false;}
 };
@@ -2065,8 +2160,9 @@ function publication(b){
   }
   const css='html{writing-mode:'+(isVertical(s)?'vertical-rl':'horizontal-tb')+'}body{margin:0;'+typeStyle(s)+'}p{margin:0;margin-block-end:'+s.gap+'em;text-indent:'+s.indent+'em}h2{font-size:1.25em;break-after:avoid}@media print{body{color:black;background:white}}';
   const lang=bookLang(s);
-  const head='<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="'+lang+'" lang="'+lang+'"><head><meta charset="utf-8"/><title>'+xml(titleOf(b))+'</title><style>'+css+'</style></head>';
-  return {html:'<!DOCTYPE html>'+head+'<body><header style="margin-block-end:1.5em"><h1 style="font-size:1.5em;margin:0">'+xml(titleOf(b))+'</h1>'+(b.author?'<div>'+xml(b.author)+'</div>':'')+'</header>'+body+'</body></html>',nav:nav.join('')||'<li><a href="book.xhtml">'+xml(titleOf(b))+'</a></li>'};
+  const art=b.front?$('front-css').textContent+' .front{position:relative;width:84vw;height:82vh;margin:auto;break-after:page;page-break-after:always;display:block}':'';
+  const head='<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="'+lang+'" lang="'+lang+'"><head><meta charset="utf-8"/><title>'+xml(titleOf(b))+'</title><style>'+css+art+'</style></head>';
+  return {html:'<!DOCTYPE html>'+head+'<body>'+(b.front?coverHTML(b):'<header style="margin-block-end:1.5em"><h1 style="font-size:1.5em;margin:0">'+xml(titleOf(b))+'</h1>'+(b.author?'<div>'+xml(b.author)+'</div>':'')+'</header>')+body+'</body></html>',nav:nav.join('')||'<li><a href="book.xhtml">'+xml(titleOf(b))+'</a></li>'};
 }
 // Uncompressed ZIP records. EPUB requires mimetype first and uncompressed.
 function pack(entries){
@@ -2089,7 +2185,7 @@ function pack(entries){
 function epub(b){
   const {html,nav}=publication(b);
   const tocName=isEnglish(b.layout)?'Contents':'目錄';
-  const opf='<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:uuid:'+crypto.randomUUID()+'</dc:identifier><dc:title>'+xml(titleOf(b))+'</dc:title>'+(b.author?'<dc:creator>'+xml(b.author)+'</dc:creator>':'')+'<dc:language>'+bookLang(b.layout)+'</dc:language><meta property="dcterms:modified">'+new Date().toISOString().slice(0,19)+'Z</meta></metadata><manifest><item id="text" href="book.xhtml" media-type="application/xhtml+xml"/><item id="toc" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/></manifest><spine page-progression-direction="'+(isVertical(b.layout)?'rtl':'ltr')+'"><itemref idref="text"/></spine></package>';
+  const opf='<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:uuid:'+crypto.randomUUID()+'</dc:identifier><dc:title>'+xml(titleOf(b))+'</dc:title>'+(b.author?'<dc:creator>'+xml(b.author)+'</dc:creator>':'')+'<dc:language>'+bookLang(b.layout)+'</dc:language><meta property="dcterms:modified">'+new Date().toISOString().slice(0,19)+'Z</meta></metadata><manifest><item id="text" href="book.xhtml" media-type="application/xhtml+xml"'+(b.front?' properties="svg"':'')+'/><item id="toc" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/></manifest><spine page-progression-direction="'+(isVertical(b.layout)?'rtl':'ltr')+'"><itemref idref="text"/></spine></package>';
   return pack([['mimetype','application/epub+zip'],['META-INF/container.xml','<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],['book.opf',opf],['book.xhtml',html],['nav.xhtml','<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>'+tocName+'</title></head><body><nav epub:type="toc"><h1>'+tocName+'</h1><ol>'+nav+'</ol></nav></body></html>']]);
 }
 function bookArchive(b){
@@ -2205,11 +2301,12 @@ function readArchive(data) {
   const validPath=s=>validText(s)&&s.length<=4096&&s.split(divider).every(validText);
   if (!['camellia-hill-v1','camellia-hill-v2'].includes(data.format) || !Array.isArray(data.books) || !Array.isArray(data.categories) || !data.categories.every(validPath) || !Number.isFinite(Date.parse(data.date)) || !data.progress || typeof data.progress !== 'object') throw Error();
   const seen = new Set();
-  const records = data.books.map(({id,title,author,category,content,layout,edited,runs,align,pageBreaks,pageJoins,outline,deletedAt}) => {
+  const records = data.books.map(({id,title,author,category,content,layout,edited,runs,align,pageBreaks,pageJoins,outline,deletedAt,front}) => {
     const sample=samples.find(b=>b.id===id);
     if(typeof id!=='string'||(!sample&&!/^[a-f0-9-]{36}$/i.test(id))||seen.has(id)||typeof title!=='string'||(author!==undefined&&typeof author!=='string')||!validPath(category)||!validText(content))throw Error();
     seen.add(id);
     const book=sample?{...sample,title,category}:{id,title,category,content};
+    if(typeof front==="boolean")book.front=front;
     if(author!==undefined)book.author=author.trim();
     book.deletedAt=Number.isSafeInteger(deletedAt)&&deletedAt>0?deletedAt:null;
     if(edited!==undefined){if(!validText(edited))throw Error();book.edited=edited;
@@ -2303,7 +2400,7 @@ restoreButton.onclick = async () => {
     if($('use-edits').checked){
       for(const b of archive.records){
         const local=existing.get(b.id);
-        if(local)updates.push({...local,title:b.title,author:b.author??local.author,edited:b.edited??local.edited,outline:b.edited===undefined?local.outline:b.outline||{},pageJoins:b.edited===undefined?local.pageJoins:b.pageJoins||[],pageBreaks:b.edited===undefined?local.pageBreaks:b.pageBreaks||[],align:b.edited===undefined?local.align:b.align||{},runs:b.edited===undefined?local.runs:b.runs||[],layout:b.layout??local.layout});
+        if(local)updates.push({...local,front:b.front??local.front,title:b.title,author:b.author??local.author,edited:b.edited??local.edited,outline:b.edited===undefined?local.outline:b.outline||{},pageJoins:b.edited===undefined?local.pageJoins:b.pageJoins||[],pageBreaks:b.edited===undefined?local.pageBreaks:b.pageBreaks||[],align:b.edited===undefined?local.align:b.align||{},runs:b.edited===undefined?local.runs:b.runs||[],layout:b.layout??local.layout});
       }
     }
     const omitted=[];
@@ -2705,6 +2802,7 @@ async function importEpub(file,choice){
   const title=names('title')[0]||'',author=[...new Set(names('creator'))].join('、');
   const items=new Map(epubTags(opf,'item').map(item=>[item.getAttribute('id'),item]));
   const chapters=[];
+  let front=false;
   const spine=epubTags(opf,'itemref');
   if(spine.length>5000)throw new EpubError('章節數過多');
   for(const ref of spine){
@@ -2714,7 +2812,10 @@ async function importEpub(file,choice){
     if(/\bnav\b/.test(item.getAttribute('properties')||'')||!/(xhtml|html)/i.test(item.getAttribute('media-type')))continue;
     const chapter=await read(epubPath(path,item.getAttribute('href')));
     const header=epubTags(chapter,'header')[0];
-    if(header&&header.getAttribute('style')==='margin-block-end:1.5em'&&epubTags(header,'h1')[0]?.textContent===title&&header.textContent===title+author){
+    if(header?.getAttribute('data-hill-cover')==='1'&&epubTags(header,'h1')[0]?.textContent===title){
+      front=true;
+      header.parentNode.removeChild(header);
+    }else if(header&&header.getAttribute('style')==='margin-block-end:1.5em'&&epubTags(header,'h1')[0]?.textContent===title&&header.textContent===title+author){
       header.parentNode.removeChild(header);
     }
     let text=epubChapter(chapter,chapter.getElementsByTagNameNS('*','span')[0]?.getAttribute('data-verse-line')==='1'||choice===verseMode||/\b(poems?|poetry|verses?)\b/i.test(title)||epubTags(chapter,'pre').length>0||Array.from(chapter.getElementsByTagName('*')).some(el=>/\b(stanza|poem|poetry)\b/i.test(el.getAttribute('class')||'')));
@@ -2724,7 +2825,7 @@ async function importEpub(file,choice){
     chapters.push(text);
   }
   if(!chapters.length)throw new EpubError('找不到可編輯的正文，純圖片書無法匯入');
-  return {title,author,language:names('language')[0]||'',content:chapters.join('\n')};
+  return {...(front?{front:true}:{}),title,author,language:names('language')[0]||'',content:chapters.join('\n')};
 }
 $('import-form').onsubmit = async event => {
   event.preventDefault();
@@ -2747,7 +2848,7 @@ $('import-form').onsubmit = async event => {
       if(!isEpub&&!/\.(txt|md)$/i.test(file.name))throw new EpubError('格式不支援');
       const record=isEpub?await importEpub(file,importChoice):{content:(await decode(file)).trimEnd()};
       if(!record.content.trim()||record.content.includes('\u0000'))throw new EpubError('沒有可讀取的文字');
-      additions.push({id:crypto.randomUUID(),category:destination,author:author||record.author||'',layout:importStyle(record,importChoice),
+      additions.push({id:crypto.randomUUID(),category:destination,...(record.front?{front:true}:{}),author:author||record.author||'',layout:importStyle(record,importChoice),
         title:record.title||traditional(file.name.replace(/\.(epub|txt|md)$/i,'')),content:record.content});
     } catch(err){rejected.push(file.name+'（'+(err instanceof EpubError?err.message:'請檢查檔案格式或加密狀態')+'）');}
   }
@@ -2844,9 +2945,17 @@ let directoryTargets=new Map();
 let readerText='',readerTypeset='',readerCuts=[0],readerIndex=0;
 const ratio=()=>readerIndex/Math.max(1,readerCuts.length-1);
 function showPage(i){
+  showingFront=!!currentBook.front&&i<0;
+  if(showingFront){
+    readerIndex=0;
+    paintFront($('prose'),{...currentBook,layout:look});
+    $('prev').disabled=true;$('next').disabled=false;
+    $('position').textContent='封面';
+    return;
+  }
   readerIndex=Math.max(0,Math.min(readerCuts.length-1,i));
   paint(page,$('prose'),look,readerTypeset,readerCuts[readerIndex],readerCuts[readerIndex+1]??readerText.length,currentBook.runs,currentBook.align,0,paragraph(readerTypeset,readerCuts[readerIndex]));
-  $('prev').disabled=!readerIndex;
+  $('prev').disabled=!readerIndex&&!currentBook.front;
   $('next').disabled=readerIndex===readerCuts.length-1;
   $('position').textContent=(readerIndex+1)+' / '+readerCuts.length;
 }
@@ -2888,9 +2997,10 @@ function drawBook(pos){
   }
   $('open-index').hidden=!readerOutline.length;
   $('open-index').textContent=isVerse(look)?'詩目':'目錄';
-  showPage(pos===undefined?Math.round((progress[currentBook.id]||0)*(readerCuts.length-1)):locate(readerCuts,pos));
+  const start=pos===undefined?Math.round((progress[currentBook.id]||0)*(readerCuts.length-1)):locate(readerCuts,pos);
+  showPage(currentBook.front&&(pos===-1||pos===undefined&&!start)?-1:start);
 }
-function turn(direction){showPage(readerIndex+direction);remember();}
+function turn(direction){showPage((showingFront?-1:readerIndex)+direction);remember();}
 function resizeText(amount){
   const control=$('range-size');
   control.value=layoutOf({size:Number(control.value)+amount}).size;
@@ -2907,7 +3017,7 @@ document.addEventListener('keydown', event => {
 window.addEventListener('resize', () => { clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>{
   if(!currentBook)return;
   if(studio.open){refreshDraft();queueLayout();}
-  else drawBook(readerCuts[readerIndex]);
+  else drawBook(showingFront?-1:readerCuts[readerIndex]);
 },160); });
 window.addEventListener('pagehide', remember);
 $('next').onclick = () => turn(1);
