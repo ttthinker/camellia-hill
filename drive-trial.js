@@ -3,8 +3,7 @@ driveTrial=(()=>{
   const el=name=>$('od-'+name);
   const graph='https://graph.microsoft.com/v1.0/me/drive/';
   const scopes=['https://graph.microsoft.com/Files.ReadWrite.AppFolder'];
-  const key='hill-onedrive-client';
-  const siteClient='';
+  const siteClient='a4248160-f265-41d7-8da5-dc2cbdb99b80';
   const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
   const demo='7b219c64-bad4-48ac-95fd-e54877dd429a';
   let app,account,root,opened,busy=false,timer,queue=Promise.resolve(),pending=0;
@@ -104,7 +103,6 @@ driveTrial=(()=>{
   }
   async function connect(user){
     account=user;
-    el('change').hidden=true;
     el('out').hidden=false;
     el('login').hidden=true;
     el('tools').hidden=true;
@@ -116,35 +114,16 @@ driveTrial=(()=>{
       el('tools').hidden=false;
     }catch(e){el('login').hidden=false;throw e;}
   }
-  async function init(id){
-    if(!uuid.test(id)){
-      el('config').hidden=false;message('只填公開 ID，請勿填寫密碼或用戶端密碼。');return;
-    }
-    app=new msal.PublicClientApplication({auth:{clientId:id,authority:'https://login.microsoftonline.com/consumers',
+  async function init(){
+    app=new msal.PublicClientApplication({auth:{clientId:siteClient,authority:'https://login.microsoftonline.com/consumers',
       redirectUri:window.location.origin+window.location.pathname.replace(/[^/]*$/,'')+'onedrive.html'},
       cache:{cacheLocation:'localStorage'}});
     await app.initialize();
-    el('config').hidden=true;
-    el('change').hidden=!!siteClient;
     el('login').hidden=false;
     message('登入後會在你的專屬資料夾測試存取。');
     const cached=app.getActiveAccount();
     if(cached)await connect(cached);
   }
-  el('change').onclick=()=>{
-    if(busy||account)return;
-    el('change').hidden=el('login').hidden=true;
-    el('config').hidden=false;
-    el('id').value=setting(key,'');
-    message('只填 Microsoft 應用程式的公開 ID。');
-  };
-  el('form').onsubmit=e=>{
-    e.preventDefault();
-    const id=el('id').value.trim();
-    if(!uuid.test(id))return message('ID 格式應為 8-4-4-4-12 位十六進位字元。');
-    save(key,id);
-    action(()=>init(id));
-  };
   el('login').onclick=()=>action(async()=>{
     const result=await app.loginPopup({scopes,prompt:'select_account'});
     app.setActiveAccount(result.account);
@@ -157,7 +136,6 @@ driveTrial=(()=>{
     el('list').replaceChildren();
     el('tools').hidden=el('out').hidden=true;
     el('login').hidden=false;
-    el('config').hidden=!!siteClient;
     message('已清除此書房的登入快取。');
   });
   el('refresh').onclick=()=>action(()=>list());
@@ -194,7 +172,7 @@ driveTrial=(()=>{
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
   window.addEventListener('pagehide',flush);
-  action(()=>init(siteClient||setting(key,'')));
+  action(init);
   return {
     owns:b=>!!opened&&opened.book===b,ratio:()=>opened.pos,
     position(pos){

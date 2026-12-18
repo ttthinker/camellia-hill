@@ -420,11 +420,7 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 <header><div class="bar"><button id="home" class="brand"><span class="seal" aria-hidden="true"><span class="camellia"></span></span>海榴書房</button><button type="button" id="theme-toggle" aria-label="黑夜模式" aria-pressed="false" title="切換黑夜模式"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20.8 14.2A9 9 0 0 1 9.8 3.1a9 9 0 1 0 11 11.1Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></g></svg><span id="theme-label">黑夜模式</span></button><button id="import" class="primary">＋ 匯入書籍</button></div></header>
 <main id="library">
  <section id="od" hidden aria-label="OneDrive 試用">
-  <div class="od-row"><strong>OneDrive · 雲端書櫃</strong><button id="od-login" class="primary" hidden>登入 Microsoft</button><button id="od-change" class="outline" hidden>更換應用程式 ID</button><button id="od-out" class="outline" hidden>中斷連線</button></div>
-  <div id="od-config" hidden>
-   <p>站主首次設定 · 到 <a href="https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/CreateApplicationBlade" target="_blank" rel="noopener noreferrer">Microsoft 註冊應用程式 ↗</a>，名稱填「海榴書房」，選「僅個人 Microsoft 帳戶」。平台選「單頁應用程式（SPA）」，重新導向 URI 填 <code>https://ttthinker.github.io/camellia-hill/onedrive.html</code>。在 API 權限加入 Microsoft Graph 委派權限 Files.ReadWrite.AppFolder。</p>
-   <form id="od-form" class="od-row"><input id="od-id" required maxlength="36" size="37" placeholder="應用程式（用戶端）ID" aria-label="公開的應用程式 ID" autocomplete="off"><button class="outline">儲存到本機</button></form>
-  </div>
+  <div class="od-row"><strong>OneDrive · 雲端書櫃</strong><button id="od-login" class="primary" hidden>登入 Microsoft</button><button id="od-out" class="outline" hidden>中斷連線</button></div>
   <p>只使用 OneDrive 的書房專屬資料夾。首次連線會寫入《山茶試讀》並讀回核對，不會上傳下方的本機藏書。</p>
   <p id="od-msg" role="status">正在準備登入…</p>
   <div id="od-tools" hidden><div class="od-row"><button id="od-add" class="primary">新增雲端藏書</button><input type="file" id="od-file" accept=".epub,.txt,.md" hidden><button id="od-refresh" class="outline">重新整理</button></div>
@@ -3333,7 +3329,7 @@ if(window.location?.hash==='#onedrive'){
     script.onerror=()=>{$('od-msg').textContent='載入失敗，請重新整理。';};
     document.head.append(script);
   }
-  driveScript('msal-4.30.0.min.js',()=>driveScript('drive-trial.js',()=>{}));
+  driveScript('msal-4.30.0.min.js',()=>driveScript('drive-trial.js?v=3603760d26',()=>{}));
 }
 </script>
 </body></html>
