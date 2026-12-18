@@ -420,7 +420,7 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
  </section>
 </main>
 <main id="reader" hidden>
- <div class="readbar"><button id="leave" class="outline">返回書架</button><div id="book-title"></div><span class="chapter-tab"><svg aria-hidden="true" viewBox="0 0 14 20"><path fill="currentColor" d="M2 1h10v18l-5-3.5L2 19Z"/></svg><button type="button" aria-haspopup="dialog" id="open-index" hidden>目錄</button></span><div class="size"><button class="outline" id="verse-preview" hidden>詩集排版</button><button class="outline" id="edit">編輯排版</button><button id="smaller" aria-label="縮小字體">A−</button><button id="larger" aria-label="放大字體">A＋</button></div></div>
+ <div class="readbar"><button id="leave" class="outline">返回書架</button><div id="book-title"></div><span class="chapter-tab"><svg aria-hidden="true" viewBox="0 0 14 20"><path fill="currentColor" d="M2 1h10v18l-5-3.5L2 19Z"/></svg><button type="button" aria-haspopup="dialog" id="open-index" hidden>目錄</button></span><div class="size"><button class="outline" id="verse-preview" hidden>詩集排版</button><button class="outline" id="edit">編輯排版</button></div></div>
  <article id="page" tabindex="0" aria-label="書籍正文"><div id="prose"></div></article>
  <div class="pagination"><button id="next" class="outline">下一頁</button><output id="position"></output><button id="prev" class="outline">上一頁</button></div>
 </main>
@@ -481,9 +481,13 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 #options .sheet-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 #options .sheet-tools button{padding:6px 10px}
 #options #sheet-no{width:65px;text-align:center;margin:0;padding:6px}
-#options #local-face,#options #local-size{width:auto;margin:0;padding:6px}
+#options #local-face,#options #local-size{flex:1;width:auto;margin:0;padding:6px}
 #options #manuscript{display:block;resize:vertical;height:clamp(185px,41dvh,520px);font-size:17px;overflow-wrap:anywhere}
-#global-size label{display:flex;gap:8px;align-items:center;white-space:nowrap}#global-size output{min-width:44px}#global-size input{flex:1}#options #font-note{margin:5px 0 9px;font-size:13px;color:var(--green)}
+#global-size{display:flex;gap:5px;align-items:center;margin-bottom:9px}
+#global-size span{margin-right:auto}
+#global-size button{padding:5px 7px;white-space:nowrap}
+#global-size button:disabled{opacity:.4;cursor:default}
+#options #font-note{margin:5px 0 9px;font-size:13px;color:var(--green)}
 #options details{border-top:1px solid var(--line);margin:12px 0;padding-top:12px}
 #options summary{cursor:pointer;margin-bottom:12px;font-weight:bold}
 @media(max-width:740px){#desk{grid-template-columns:minmax(0,1fr);grid-template-rows:32% minmax(0,1fr)}#options{padding-right:2px}#options #manuscript{height:23dvh}}
@@ -494,12 +498,11 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
     <div class="sheet-tools"><button id="sheet-prev" class="outline">上一頁</button>
     <input type="number" id="sheet-no" min="1" aria-label="跳至頁碼"><span id="sheet-count"></span>
     <button id="sheet-next" class="outline">下一頁</button></div>
-    <div class="sheet-tools"><select id="local-face" aria-label="選取文字的字體"><option>楷體</option><option>宋體</option><option>游明朝</option><option>黑體</option><option>Georgia</option><option>Times New Roman</option><option value="">跟隨全書</option></select>
-    <button id="apply-font" class="primary">套用至選字</button></div>
-    <div class="sheet-tools"><select id="local-size" aria-label="選取文字的字號"><option value="12">12 px</option><option value="13">13 px</option><option value="14">14 px</option><option value="15">15 px</option><option value="16">16 px</option><option value="17">17 px</option><option value="18">18 px</option><option value="19">19 px</option><option value="20">20 px</option><option value="21">21 px</option><option value="22">22 px</option><option value="23">23 px</option><option value="24">24 px</option><option value="25">25 px</option><option value="26">26 px</option><option value="27">27 px</option><option value="28">28 px</option><option value="29">29 px</option><option value="30" selected>30 px</option><option value="31">31 px</option><option value="32">32 px</option><option value="33">33 px</option><option value="34">34 px</option><option value="35">35 px</option><option value="36">36 px</option><option value="37">37 px</option><option value="38">38 px</option><option value="39">39 px</option><option value="40">40 px</option><option value="41">41 px</option><option value="42">42 px</option><option value="43">43 px</option><option value="44">44 px</option><option value="45">45 px</option><option value="46">46 px</option><option value="47">47 px</option><option value="48">48 px</option><option value="">跟隨全書</option></select>
-    <button id="apply-size" class="primary">套用選字字號</button></div>
+    <div class="sheet-tools"><select id="local-face" aria-label="選取文字的字體"><option selected disabled hidden>選字字體</option><option>楷體</option><option>宋體</option><option>游明朝</option><option>黑體</option><option>Georgia</option><option>Times New Roman</option><option value="">跟隨全書</option></select>
+    <select id="local-size" aria-label="選取文字的字號"><option selected disabled hidden>選字字號</option><option value="12">12 px</option><option value="13">13 px</option><option value="14">14 px</option><option value="15">15 px</option><option value="16">16 px</option><option value="17">17 px</option><option value="18">18 px</option><option value="19">19 px</option><option value="20">20 px</option><option value="21">21 px</option><option value="22">22 px</option><option value="23">23 px</option><option value="24">24 px</option><option value="25">25 px</option><option value="26">26 px</option><option value="27">27 px</option><option value="28">28 px</option><option value="29">29 px</option><option value="30" selected>30 px</option><option value="31">31 px</option><option value="32">32 px</option><option value="33">33 px</option><option value="34">34 px</option><option value="35">35 px</option><option value="36">36 px</option><option value="37">37 px</option><option value="38">38 px</option><option value="39">39 px</option><option value="40">40 px</option><option value="41">41 px</option><option value="42">42 px</option><option value="43">43 px</option><option value="44">44 px</option><option value="45">45 px</option><option value="46">46 px</option><option value="47">47 px</option><option value="48">48 px</option><option value="">跟隨全書</option></select>
+    </div>
     <label id="flow-label">本書排版<select id="flow"><option>直排</option><option>橫排</option><option>英文橫排</option><option>英文詩集</option></select></label>
-    <div id="global-size"></div>
+    <div id="global-size"><span>全書字號</span><input type="hidden" id="range-size"><button type="button" class="outline" id="smaller" aria-label="縮小全書字號">A−</button><button type="button" class="outline" id="larger" aria-label="放大全書字號">A＋</button></div>
     <button class="outline" type="button" id="paper-view">預覽原紙色</button>
     <div class="sheet-tools" aria-label="段落對齊"><button class="outline" id="align-start">靠前</button><button class="outline" id="align-center">居中</button><button class="outline" id="align-end">靠後</button><button class="outline" id="align-justify">兩端對齊</button><button class="quiet" id="align-auto">預設</button></div>
     <div id="font-note" role="status"></div>
@@ -806,7 +809,7 @@ async function storeBooks(additions) {
 
 const faces={'Georgia':'Georgia,"Times New Roman",serif','Times New Roman':'"Times New Roman",Times,serif','宋體':'"Songti TC","Noto Serif CJK TC",serif','游明朝':'"Yu Mincho",YuMincho,serif','楷體':'KaiTi,"Kaiti TC",STKaiti,serif','黑體':'"PingFang TC",sans-serif'};
 const papers={'暖白':'#fcfcf6','米黃':'#f4ead2','純白':'#ffffff','夜間':'#202825'};
-const scales={size:['字號',16,36,1,23],tracking:['字距',0,.4,.01,0],leading:['行距',1.2,2.6,.1,1.9],indent:['縮排',0,4,.5,2],gap:['段距',0,2,.1,0],top:['上邊',0,72,2,24],bottom:['下邊',0,72,2,24],left:['左邊',0,72,2,18],right:['右邊',0,72,2,18]};
+const scales={size:['字號',12,36,1,23],tracking:['字距',0,.4,.01,0],leading:['行距',1.2,2.6,.1,1.9],indent:['縮排',0,4,.5,2],gap:['段距',0,2,.1,0],top:['上邊',0,72,2,24],bottom:['下邊',0,72,2,24],left:['左邊',0,72,2,18],right:['右邊',0,72,2,18]};
 function layoutOf(v={}) {
   v=v||{};
   const out={face:Object.hasOwn(faces,v.face)?String(v.face):'宋體',paper:Object.hasOwn(papers,v.paper)?String(v.paper):'暖白',flow:v.flow==='英文詩集'?'英文詩集':v.flow==='英文橫排'?'英文橫排':v.flow==='橫排'?'橫排':'直排'};
@@ -1300,7 +1303,8 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
       const active=box===page&&Number.isInteger(target);
       const item=document.createElement(active?'button':'div');
       const extent=Math.max(1,h-s.top-s.bottom);
-      const size=Math.min(s.size*(indent ? .9 : 1),extent/(label.length+number.length+4+(indent?2:0)));
+      const cap=v?extent/(label.length+number.length+4+(indent?2:0)):Infinity;
+      const size=Math.min(s.size*(indent ? .9 : 1),cap);
       item.className='print-index';
       item.style.cssText='width:'+(s.size*s.leading)+'px;height:'+extent+'px;font-size:'+size+'px;padding-top:'+(indent?2:0)+'em';
       if(active)item.onclick=()=>{showPage(locate(readerCuts,target));remember();page.focus({preventScroll:true});};
@@ -1309,10 +1313,20 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
       if(id){
         const section=document.createElement('span');
         section.style.cssText='text-combine-upright:all;font-family:Georgia,serif;margin-inline-end:.55em';
-        section.textContent=id[0];name.append(section,label.slice(id[0].length).trim());
-      }else name.textContent=label;
+        section.textContent=id[0];name.append(section);
+      }
+      const caption=id?label.slice(id[0].length).trim():label;
+      const offset=line.indexOf(caption);
+      if(offset<0||!caption)name.append(caption);
+      else pieces(caption,pos+base+offset,runs,(part,face,z)=>{
+        if(!face&&!z)return name.append(part);
+        const span=document.createElement('span');
+        if(face)span.style.fontFamily=faces[face];
+        if(z)span.style.fontSize=Math.min(z,cap)+'px';
+        span.textContent=part;name.append(span);
+      });
       if(!v){
-        item.style.cssText='display:flex;align-items:baseline;width:100%;gap:.4em;padding:0 0 0 '+(indent?'1.5em':'0')+';font-size:1em;writing-mode:horizontal-tb;white-space:normal;text-align:left';
+        item.style.cssText='display:flex;align-items:baseline;width:100%;gap:.4em;padding:0 0 0 '+(indent?'1.5em':'0')+';font-size:'+size+'px;writing-mode:horizontal-tb;white-space:normal;text-align:left';
         dots.style.cssText='border:0;border-bottom:1px dotted currentColor;min-width:1em';
       }
       num.textContent=number==='—'&&!mark?.section?'':number;
@@ -1357,18 +1371,21 @@ function displayText(book){return book.edited ?? (book.traditional||isEnglish(bo
 const studio=$('studio'), manuscript=$('manuscript');
 let beforeDraft, previewTimer;
 for(const [key,[name,min,max,step]] of Object.entries(scales)){
+  if(key==='size')continue;
   const row=document.createElement('label'),control=document.createElement('input'),value=document.createElement('output');
   Object.assign(control,{id:'range-'+key,type:'range',min,max,step});
   value.id='value-'+key;
-  row.append(key==='size'?'全書字號':name,control,value);
-  $(key==='size'?'global-size':'ranges').append(row);
+  row.append(name,control,value);
+  $('ranges').append(row);
 }
 function readStyle(){
   const s={face:$('face').value,flow:$('flow').value,paper:$('paper').value};
   for(const key of Object.keys(scales)){
     s[key]=Number($('range-'+key).value);
-    $('value-'+key).textContent=s[key]+(['tracking','gap','indent'].includes(key)?'em':key==='leading'?'×':'px');
+    if(key!=='size')$('value-'+key).textContent=s[key]+(['tracking','gap','indent'].includes(key)?'em':key==='leading'?'×':'px');
   }
+  $('smaller').disabled=s.size<=scales.size[1];
+  $('larger').disabled=s.size>=scales.size[2];
   return layoutOf(s);
 }
 const titleOf=book=>book.title.trim()||'未命名書籍';
@@ -1421,27 +1438,37 @@ for(const mode of alignments){
     manuscript.focus();refreshDraft();queueLayout();
   };
 }
-function replaceRuns(a,b,len,face,z,property){
+// Keep the original ratio so repeated steps and size limits don't compound rounding.
+function scaledRuns(runs,from,to){
+  if(!runs?.length||from===to)return runs;
+  return runs.map(run=>{
+    const [a,b,f,z,ratio=z/from]=run;
+    if(!z)return run;
+    const size=Math.min(48,Math.max(12,Math.round(to*ratio)));
+    return size/to===ratio?[a,b,f,size]:[a,b,f,size,ratio];
+  });
+}
+function replaceRuns(a,b,len,face,z,property,ratio){
   const shift=len-(b-a),next=[];
-  function add(l,r,f,size){
+  function add(l,r,f,size,unit){
     if(l>=r||(!f&&!size))return;
     f=f||'';
     const last=next.at(-1);
-    if(last&&last[1]===l&&last[2]===f&&last[3]===size)last[1]=r;
-    else next.push(size?[l,r,f,size]:[l,r,f]);
+    if(last&&last[1]===l&&last[2]===f&&last[3]===size&&last[4]===unit)last[1]=r;
+    else next.push(unit?[l,r,f,size,unit]:size?[l,r,f,size]:[l,r,f]);
   }
-  for(const [l,r,f,n] of fonts)add(l,Math.min(a,r),f,n);
+  for(const [l,r,f,n,unit] of fonts)add(l,Math.min(a,r),f,n,unit);
   if(property){
     let p=a;
-    for(const [l,r,f,n] of fonts){
+    for(const [l,r,f,n,unit] of fonts){
       if(r<=a||l>=b)continue;
       add(p,l,face,z);
-      add(Math.max(l,a),Math.min(r,b),property==='face'?face:f,property==='size'?z:n);
+      add(Math.max(l,a),Math.min(r,b),property==='face'?face:f,property==='size'?z:n,property==='size'?undefined:unit);
       p=Math.min(r,b);
     }
     add(p,b,face,z);
-  }else add(a,a+len,face,z);
-  for(const [l,r,f,n] of fonts)add(Math.max(l,b)+shift,r+shift,f,n);
+  }else add(a,a+len,face,z,ratio);
+  for(const [l,r,f,n,unit] of fonts)add(Math.max(l,b)+shift,r+shift,f,n,unit);
   fonts=next;
 }
 // Share the reader's layout functions with a disposable background worker.
@@ -1546,7 +1573,7 @@ function editBuffer(){
     }).filter(([l,r])=>l<r);
   }
   const prior=fonts.find(([l,r])=>l<=a&&r>=b&&(a!==b||a>l));
-  replaceRuns(a,b,val.length-i-j,prior?.[2],prior?.[3]);
+  replaceRuns(a,b,val.length-i-j,prior?.[2],prior?.[3],undefined,prior?.[4]);
   buffer=val;
   if(Object.keys(align).length){
     const moved={};
@@ -1571,12 +1598,23 @@ function draftBook(){
   if(!draftText.trim())throw Error('請填寫正文。');
   return {...currentBook,...metadata('ename','eauthor'),edited:draftText,runs:fonts,align,outline:{...draftNav},pageBreaks:[...manualCuts],pageJoins:joinedPages.map(j=>j.slice()),layout:readStyle()};
 }
-function refreshDraft(){
+function refreshDraft(refit=false){
   clearTimeout(previewTimer);
   const style=readStyle(),start=cuts[sheet];
   const prior=draftText.slice(Math.max(0,start-48),start);
   const display=scanText(prior+buffer,style,draftText);
-  paint($('proof'),$('draft'),style,display,prior.length,display.length,fonts,align,start-prior.length,firstParagraph);
+  let end=display.length;
+  // Fit just this sheet until the background paginator updates the manuscript.
+  if(refit&&buffer.length&&!joinedPages.some(([a,b])=>a===start&&b===start+buffer.length)){
+    const local=[];
+    for(const [a,b,f,z] of fonts){
+      if(a>=start+buffer.length)break;
+      if(b>start)local.push([Math.max(0,a-start),Math.min(buffer.length,b-start),f,z]);
+    }
+    const next=pageRange(display.slice(prior.length),style,local,start,firstParagraph<start)[1];
+    if(next)end=prior.length+next;
+  }
+  paint($('proof'),$('draft'),style,display,prior.length,end,fonts,align,start-prior.length,firstParagraph);
 }
 function loadSheet(n){
   sheet=Math.min(cuts.length-1,Math.max(0,n));
@@ -1592,7 +1630,7 @@ function loadSheet(n){
   $('sheet-count').textContent=' / '+cuts.length+' 頁';
   $('sheet-prev').disabled=!sheet;$('sheet-next').disabled=sheet===cuts.length-1;
   $('options').scrollTop=0;
-  $('font-note').textContent='選取本頁文字後，可單獨設定字體或字號。';
+  $('font-note').textContent='選取正文後，選擇字體或字號即可預覽。';
   refreshDraft();updateManual();
 }
 function goSheet(n){
@@ -1683,8 +1721,13 @@ studio.onkeydown=e=>{
     e.preventDefault();goSheet(sheet+(e.key==='PageUp'?-1:1));
   }
 };
-$('apply-font').onclick=()=>styleSelection('face');
-$('apply-size').onclick=()=>styleSelection('size');
+for(const property of ['face','size']){
+  const select=$('local-'+property);
+  select.onchange=()=>{
+    styleSelection(property);
+    select.selectedIndex=0;
+  };
+}
 function styleSelection(property){
   syncSheet();
   const a=manuscript.selectionStart,b=manuscript.selectionEnd;
@@ -1693,17 +1736,21 @@ function styleSelection(property){
   const z=property==='size'?Number($('local-size').value)||undefined:undefined;
   replaceRuns(cuts[sheet]+a,cuts[sheet]+b,b-a,f,z,property);
   $('font-note').textContent='已套用'+(property==='face'?(f||'全書字體'):(z?z+' px':'全書字號'))+'，可在預覽中查看。';
-  manuscript.focus();refreshDraft();queueLayout();
+  manuscript.focus();refreshDraft(property==='size');queueLayout();
 };
 function draftKey(){return JSON.stringify([$('ename').value,$('eauthor').value,draftText,fonts,align,manualCuts,joinedPages,draftNav,readStyle(),$('as-default').checked]);}
-let previousType,previousFlow,previousEnglish;
+let previousType,previousFlow,previousEnglish,draftSize;
+function resizeDraft(size){
+  fonts=scaledRuns(fonts,draftSize,size);
+  draftSize=size;
+}
 function setTypography(style){
   $('face').value=style.face;
   for(const k of ['leading','tracking','indent','gap'])$('range-'+k).value=style[k];
 }
 $('edit').onclick=()=>{
   stopLayout();composing=false;
-  previousType=null;previousEnglish=null;previousFlow=look.flow;
+  draftSize=look.size;previousType=null;previousEnglish=null;previousFlow=look.flow;
   remember();
   $('ename').value=currentBook.title;
   $('eauthor').value=currentBook.author||'';
@@ -1744,16 +1791,17 @@ studio.oninput=e=>{
       setTypography(previousType||layoutOf(isEnglish(defaultLayout)?{}:defaultLayout));
       if(previousType)$('range-size').value=previousType.size;
     }
-    previousFlow=style.flow;
+    resizeDraft(readStyle().size);previousFlow=style.flow;
     $('repage').onclick();
     return;
   }
   if(e.target===$('face'))manuscript.style.fontFamily=faces[$('face').value];
   if(e.target===$('range-size')){
     const style=readStyle();
+    resizeDraft(style.size);
     manuscript.style.fontSize=style.size+'px';
     clearTimeout(previewTimer);
-    previewTimer=setTimeout(refreshDraft,70);queueLayout();return;
+    previewTimer=setTimeout(()=>refreshDraft(true),16);queueLayout();return;
   }
   if(e.target===manuscript){
     clearTimeout(previewTimer);
@@ -2205,9 +2253,10 @@ function readArchive(data) {
       if(runs!==undefined){
         let end=0;
         if(!Array.isArray(runs))throw Error();
-        book.runs=runs.map(([a,b,f,z])=>{
+        book.runs=runs.map(([a,b,f,z,ratio])=>{
+          if(ratio!==undefined&&(!z||!Number.isFinite(ratio)||ratio<1/3||ratio>4))throw Error();
           if(!Number.isInteger(a)||!Number.isInteger(b)||a<end||b<=a||b>edited.length||typeof f!=='string'||(!Object.hasOwn(faces,f)&&!(f===''&&z))||(z!==undefined&&(!Number.isInteger(z)||z<12||z>48)))throw Error();
-          end=b;return z?[a,b,f,z]:[a,b,f];
+          end=b;return ratio?[a,b,f,z,ratio]:z?[a,b,f,z]:[a,b,f];
         });
       }
     }
@@ -2217,7 +2266,7 @@ function readArchive(data) {
   const removedSamples=samples.map(s=>s.id).filter(id=>!seen.has(id)&&Array.isArray(data.removedSamples)&&data.removedSamples.includes(id));
   for(const sample of samples)if(!removedSamples.includes(sample.id))seen.add(sample.id);
   const positions = Object.fromEntries(Object.entries(data.progress).filter(([id,p]) => seen.has(id) && Number.isFinite(p) && p >= 0 && p <= 1));
-  return {records, removedSamples, full:data.fullShelf===true, defaults:data.defaultLayout?layoutOf(data.defaultLayout):null, positions, categories:data.categories, latest:seen.has(data.latest) ? data.latest : '', size:Number.isInteger(data.size) && data.size >= 16 && data.size <= 36 ? data.size : 23, date:new Date(data.date)};
+  return {records, removedSamples, full:data.fullShelf===true, defaults:data.defaultLayout?layoutOf(data.defaultLayout):null, positions, categories:data.categories, latest:seen.has(data.latest) ? data.latest : '', size:Number.isInteger(data.size) && data.size >= scales.size[1] && data.size <= scales.size[2] ? data.size : 23, date:new Date(data.date)};
 }
 const preview = $('backup-preview');
 const restoreButton = $('backup-restore');
@@ -2842,14 +2891,10 @@ function drawBook(pos){
   showPage(pos===undefined?Math.round((progress[currentBook.id]||0)*(readerCuts.length-1)):locate(readerCuts,pos));
 }
 function turn(direction){showPage(readerIndex+direction);remember();}
-async function resizeText(amount) {
-  const book=currentBook;
-  const style={...look,size:Math.max(16,Math.min(36,look.size+amount))};
-  const next={...book,layout:style};
-  look=style;
-  drawBook(readerCuts[readerIndex]);remember();
-  try{await storeBooks([next]);book.layout=style;}
-  catch{$('position').textContent='字號僅暫時生效';}
+function resizeText(amount){
+  const control=$('range-size');
+  control.value=layoutOf({size:Number(control.value)+amount}).size;
+  studio.oninput({target:control});
 }
 document.addEventListener('keydown', event => {
   if (!currentBook || studio.open || indexPanel.open || event.altKey || event.ctrlKey || event.metaKey) return;
