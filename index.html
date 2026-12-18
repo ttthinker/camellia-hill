@@ -546,11 +546,12 @@ dialog input,dialog select,#manuscript,#toc,.night dialog input,.night dialog se
   <h2 id="chapter-label">目錄設定</h2>
   <p id="chapter-line"></p>
   <label>本行用途<select id="chapter-role">
-    <option value="1">章　加入章節目錄</option>
-    <option value="2">節　縮排顯示</option>
+    <option value="1">章（第一章、第二章）</option>
+    <option value="2">小節（1.1、1.2）</option>
     <option value="link">目錄條目　連結到正文</option>
     <option value="0">普通文字　移除標記或連結</option>
   </select></label>
+  <div id="sub-number-row" hidden><label>小節編號（留空則不編號）<input id="sub-number" maxlength="11" placeholder="1.1" autocomplete="off"></label></div>
   <div id="chapter-picker" hidden>
     <label>點擊本行時跳到<select id="chapter-destination"></select></label>
     <p id="chapter-help"></p>
@@ -1243,7 +1244,12 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
       const pages=box===page?readerCuts:cuts;
       const outline=box===page?currentBook.outline:draftNav;
       const number=String(locate(pages,mark.target)+1).replace(/\d/g,n=>'〇一二三四五六七八九'[Number(n)]);
-      entry=[line,outline?.[mark.target]?.level===2?'　':'',line.trim(),number];
+      const src=box===page?readerText:draftText;
+      const dest=outline?.[mark.target];
+      const sub=navLevel(dest,'h2',false,src,mark.target)===2;
+      const prefix=sub?navName(headingAt(src,mark.target),dest).match(numberedSection)?.[1]:null;
+      const label=prefix&&!numberedSection.test(line.trim())?prefix+' '+line.trim():line.trim();
+      entry=[line,sub?'　':'',label,number];
     }
     if(entry){
       const [,indent,label,number]=entry;
@@ -1279,7 +1285,13 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
     }
     el.style.cssText=tag==='p'?'margin:0;margin-block-end:'+s.gap+'em;text-indent:'+(continued?0:s.indent)+'em':'margin:0 0.5em;font-size:1.25em';
     if(verse)el.style.cssText=verseCSS(title,!line.trim(),continued||map.wraps?.has(base+row),s);
-    if(mark?.level===2)el.style.fontSize='1.08em';
+    if(navLevel(mark,tag,false,text,row)===2){
+      el.style.fontSize='1.08em';
+      if(mark?.number&&!numberedSection.test(line.trim())){
+        const num=document.createElement('span');num.textContent=mark.number;
+        num.style.cssText='text-combine-upright:all;margin-inline-end:.45em';output.append(num);
+      }
+    }
     if(target!==undefined)el.style.cssText='margin:0;padding:0;text-indent:0';
     el.style.cssText+=alignCSS(align[continued?first:base+row]);
     pieces(line,pos+base,runs,(part,face,z)=>{
@@ -1713,8 +1725,22 @@ $('repage').onclick=()=>{
 };
 // Positions are UTF-16 offsets in the manuscript. Never put markup into edited text.
 let draftNav={},navAt=0;
-function navLevel(mark,tag,auto=false){
-  return mark ? mark.level||0 : tag==='h2'||auto ? 1 : 0;
+const numberedSection=/^(\d{1,5}[.．]\d{1,5})(?![\d.．])/;
+function navLevel(mark,tag,auto=false,source='',row=0){
+  if(mark)return mark.level||0;
+  if(tag==='h2'){
+    const line=source.slice(row,row+28).trimStart();
+    return /^###\s/.test(line)||numberedSection.test(line.replace(/^#{1,3}\s+/,''))?2:1;
+  }
+  return auto?1:0;
+}
+function navName(name,mark){
+  const label=name.trim();
+  return mark?.number&&!numberedSection.test(label)?mark.number+' '+label:label;
+}
+function headingAt(text,at){
+  const end=text.indexOf('\n',at);
+  return text.slice(at,end<0?text.length:end).trim().replace(/^#{1,3}\s+/,'');
 }
 function updateNavOffsets(a,b,inserted,previous){
   const delta=inserted.length-(b-a);
@@ -1743,6 +1769,7 @@ function updateNavOffsets(a,b,inserted,previous){
 function chapterOptions(){
   const link=$('chapter-role').value==='link';
   $('chapter-picker').hidden=!link;
+  $('sub-number-row').hidden=$('chapter-role').value!=='2'||$('sub-number').readOnly;
   $('chapter-apply').disabled=link&&!$('chapter-destination').value;
 }
 $('chapter-role').onchange=chapterOptions;
@@ -1758,10 +1785,23 @@ $('chapter').onclick=()=>{
   const label=old?old[2]:line.replace(/^#{1,3}\s+/,'');
   $('chapter-line').textContent=label;
   const opts=[],matches=[],readStyleForNav=readStyle();
+  let chapter=0,part=0;
   eachLine(draftText,0,draftText.length,(tag,name,pos,c,row)=>{
     if(row===navAt)return;
-    const level=navLevel(draftNav[row],tag,isVerse(readStyleForNav)&&verseMap.titles.has(row));
+    const level=navLevel(draftNav[row],tag,isVerse(readStyleForNav)&&verseMap.titles.has(row),draftText,row);
     if(!level||!name.trim())return;
+    name=navName(name,draftNav[row]);
+    if(row<navAt){
+      const num=name.match(numberedSection);
+      if(level===2){
+        if(num)[chapter,part]=num[1].split(/[.．]/).map(Number);
+        else part++;
+      }else if(!/^(?:總序|序言|目錄|前言|序|引言)$/.test(name)&&!(row===0&&draftText.startsWith('# '))){
+        const id=name.match(/^(?:第\s*)?([一二三四五六七八九十]|\d+)\s*(?:章|、)/);
+        chapter=id?(Number(id[1])||'〇一二三四五六七八九十'.indexOf(id[1])):chapter+1;
+        part=0;
+      }
+    }
     if(name.trim()===label)matches.push(row);
     opts.push(new Option((level===2?'　':'')+name.trim()+' · 第 '+(locate(cuts,row)+1)+' 頁',String(row)));
   });
@@ -1769,7 +1809,9 @@ $('chapter').onclick=()=>{
   destination.replaceChildren(new Option('選擇章節',''),...opts);
   destination.value=String(mark?.target??(matches.length===1?matches[0]:''));
   $('chapter-help').textContent=opts.length?'依正文位置跳轉，兩邊的文字可以不同。':'請先在正文中將標題設為章或節。';
-  $('chapter-role').value=mark?.target!==undefined||(!mark&&old)?'link':String(mark?.level??(line.startsWith('### ')?2:1));
+  $('sub-number').readOnly=numberedSection.test(label);
+  $('sub-number').value=mark?.number??(mark||line.startsWith('### ')||$('sub-number').readOnly?'':(chapter||1)+'.'+(part+1));
+  $('chapter-role').value=mark?.target!==undefined||(!mark&&old)?'link':String(mark?.level??(line.startsWith('### ')||numberedSection.test(label)?2:1));
   chapterOptions();
   $('chapter-panel').showModal();
 };
@@ -1777,10 +1819,19 @@ $('chapter-apply').onclick=()=>{
   const role=$('chapter-role').value;
   const value=$('chapter-destination').value;
   if(role==='link'&&!value)return;
+  const field=$('sub-number');
+  field.setCustomValidity('');
+  if(role==='2'&&!field.readOnly&&field.value.trim()&&!/^\d{1,5}[.．]\d{1,5}$/.test(field.value.trim())){
+    field.setCustomValidity('請輸入如 1.1 的編號，或留空。');field.reportValidity();return;
+  }
   if(role==='0'||role==='link'){
     for(const key in draftNav)if(draftNav[key].target===navAt)delete draftNav[key];
   }
   draftNav[navAt]=role==='link'?{target:Number(value)}:{level:Number(role)};
+  if(role==='2'&&!$('sub-number').readOnly){
+    const number=$('sub-number').value.trim().replace('．','.');
+    if(number)draftNav[navAt].number=number;
+  }
   $('chapter-panel').close();
   manuscript.focus();refreshDraft();
   $('font-note').textContent=(role==='link'?'已連結到正文':role==='0'?'已移除目錄設定':'已加入章節目錄')+'，儲存本書後生效。';
@@ -1816,9 +1867,11 @@ function publication(b){
   eachLine(b.edited,sectionStart,sectionEnd,(tag,text,pos,continued,row)=>{
     if(b.outline?.[row])tag=b.outline[row].level?'h2':'p';
     else if(poem?.titles.has(row))tag='h2';
-    if(tag==='h2')nav.push('<li><a href="book.xhtml#s'+i+'">'+xml(text)+'</a></li>');
+    const prefix=b.outline?.[row]?.number&&!numberedSection.test(text.trim())?b.outline[row].number+' ':'';
+    if(tag==='h2')nav.push('<li><a href="book.xhtml#s'+i+'">'+xml(prefix+text)+'</a></li>');
     const cssAlign=(isVerse(s)?';'+verseCSS(tag==='h2',!text.trim(),continued||poem?.wraps.has(row),s):'')+alignCSS(b.align?.[continued?paragraph(b.edited,row):row])+(forced.has(row)?';page-break-before:always;break-before:page'+(continued&&!isVerse(s)?';text-indent:0':''):'');
     body+='<'+tag+(cssAlign?' style="'+cssAlign.slice(1)+'"':'')+(tag==='h2'?' id="s'+i+'"':'')+'>';
+    if(prefix)body+=xml(prefix);
     if(isVerse(s)&&text)body+='<span data-verse-line="1">';
     pieces(text,pos,b.runs,(part,f,z)=>{
       const style=(f?'font-family:'+xml(faces[f])+';':'')+(z?'font-size:'+z+'px;':'');
@@ -1986,7 +2039,10 @@ function readArchive(data) {
         book.outline={};
         for(const [k,mark] of Object.entries(outline)){
           if(!valid(+k)||String(+k)!==k||!mark)throw Error();
-          if([0,1,2].includes(mark.level))book.outline[k]={level:mark.level};
+          if([0,1,2].includes(mark.level)){
+            book.outline[k]={level:mark.level};
+            if(mark.level===2&&typeof mark.number==='string'&&/^\d{1,5}\.\d{1,5}$/.test(mark.number))book.outline[k].number=mark.number;
+          }
           else if(valid(mark.target)&&mark.target!==+k)book.outline[k]={target:mark.target};
           else throw Error();
         }
@@ -2644,10 +2700,10 @@ function drawBook(pos){
   directoryTargets=new Map();
   const toc=$('toc'),headings=[];
   eachLine(readerText,0,readerText.length,(tag,text,at,continued,row)=>{
-    const level=navLevel(currentBook.outline?.[row],tag,isVerse(look)&&verseMap.titles.has(row));
+    const level=navLevel(currentBook.outline?.[row],tag,isVerse(look)&&verseMap.titles.has(row),readerText,row);
     if(!level||!text.trim())return;
     if(isVertical(look))directoryTargets.set(text.trim(),directoryTargets.has(text.trim())?null:row);
-    headings.push(new Option((level===2?'　':'')+text,locate(readerCuts,row)));
+    headings.push(new Option((level===2?'　':'')+navName(text,currentBook.outline?.[row]),locate(readerCuts,row)));
   });
   toc.replaceChildren(new Option(isVerse(look)?'詩目':'章節',''),...headings);
   toc.hidden=!headings.length;
