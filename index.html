@@ -406,13 +406,24 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 #quark-trial .trial-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 #quark-trial select{min-width:0;max-width:100%;width:16em;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:7px}
 #quark-trial a{text-decoration:none}
-#od{padding:1rem 0;border-bottom:1px solid var(--line);line-height:1.65}
-#od p{font-size:14px;margin:.55rem 0}
-#od a{color:inherit}
-#od code{overflow-wrap:anywhere}
-#od input{max-width:100%;box-sizing:border-box;border:1px solid var(--line);padding:9px;background:var(--paper);color:inherit;border-radius:5px}
-#od .od-row{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}
-#od-list button{max-width:100%;overflow-wrap:anywhere;text-align:start}
+#od{border-bottom:1px solid var(--line);padding:10px 0;font-size:14px}
+#od .od-bar,#od-tools:not([hidden]),#od-list{display:flex;align-items:center;gap:14px;min-width:0}
+#od-tools:not([hidden]),#od-list{flex:1}
+#od-list{overflow:auto;scrollbar-width:thin}
+#od-list button,#od button:not(.outline){border:none;background:none;color:var(--ink);padding:6px 0;font:inherit;white-space:nowrap}
+#od-list button{max-width:100%;flex:none;overflow:hidden;text-overflow:ellipsis;text-align:left}
+#od #od-list button+button{border-left:1px solid var(--line);padding-left:14px}
+#od .od-brand{letter-spacing:.04em;color:var(--muted);font:16px Georgia,serif}
+#od button:hover{text-decoration:underline;text-underline-offset:4px}
+#od #od-more{font:20px Georgia;padding:3px 7px}
+#od-login{margin-left:auto}
+#od-msg{margin:6px 0;color:var(--muted);overflow-wrap:anywhere}
+#od-msg:empty{display:none}
+#od-local select{width:100%;min-width:0;color:var(--ink);background:var(--paper);padding:10px;border:1px solid var(--line);border-radius:4px;font:inherit}
+#od-menu p,#od-local p{overflow-wrap:anywhere;color:var(--muted);font-size:14px;line-height:1.7}
+#od-menu .od-options button{display:block;text-align:left;width:100%;font:inherit;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;color:inherit}
+#od-menu .od-options button:hover{color:var(--green);text-decoration:underline}
+@media(max-width:620px){#od .od-bar,#od-tools:not([hidden]),#od-list{gap:8px}}
 #od-sync{font-size:13px;margin:0;text-align:center}
 </style>
 </head>
@@ -420,14 +431,28 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 <header><div class="bar"><button id="home" class="brand"><span class="seal" aria-hidden="true"><span class="camellia"></span></span>海榴書房</button><button type="button" id="theme-toggle" aria-label="黑夜模式" aria-pressed="false" title="切換黑夜模式"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20.8 14.2A9 9 0 0 1 9.8 3.1a9 9 0 1 0 11 11.1Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></g></svg><span id="theme-label">黑夜模式</span></button><button id="import" class="primary">＋ 匯入書籍</button></div></header>
 <main id="library">
  <section id="od" hidden aria-label="OneDrive 試用">
-  <div class="od-row"><strong>OneDrive · 雲端書櫃</strong><button id="od-login" class="primary" hidden>登入 Microsoft</button><button id="od-out" class="outline" hidden>中斷連線</button></div>
-  <p>只使用 OneDrive 的書房專屬資料夾。首次連線會寫入《山茶試讀》並讀回核對，不會上傳下方的本機藏書。</p>
-  <p id="od-msg" role="status">正在準備登入…</p>
-  <div id="od-tools" hidden><div class="od-row"><button id="od-add" class="primary">新增雲端藏書</button><input type="file" id="od-file" accept=".epub,.txt,.md" hidden><button id="od-refresh" class="outline">重新整理</button></div>
-   <p>點書名才下載正文。雲端書的排版請按「儲存本書」，閱讀進度會自動同步。</p>
-   <div id="od-list" class="od-row"></div>
+  <div class="od-bar"><span class="od-brand">OneDrive</span><button id="od-login" class="outline" hidden>登入 Microsoft</button>
+   <div id="od-tools" hidden>
+    <div id="od-list" aria-label="雲端藏書"></div>
+
+    <button id="od-more" aria-label="OneDrive 選單" aria-haspopup="dialog">⋯</button>
+   </div>
   </div>
+  <p id="od-msg" role="status">正在連接…</p>
+  <input type="file" id="od-file" accept=".epub,.txt,.md" hidden>
  </section>
+ <dialog id="od-local" aria-labelledby="od-copy-title">
+  <h2 id="od-copy-title">取回本機</h2>
+  <p id="od-destination"></p>
+  <select id="od-pick" aria-label="選擇雲端藏書"></select>
+  <p>將正文、排版與進度存入本機書櫃，保留雲端原書。</p>
+  <div class="dialog-actions"><button class="outline" data-close>取消</button><button id="od-copy" class="primary" disabled>取回本機</button></div>
+ </dialog>
+ <dialog id="od-menu" aria-labelledby="od-menu-title">
+  <h2 id="od-menu-title">OneDrive</h2><p id="od-user"></p>
+  <div class="od-options"><button id="od-choose">取回本機</button><button id="od-auto">啟用自動備份</button><button id="od-add">從檔案新增雲端書</button><button id="od-refresh">重新整理</button><div id="od-backup"></div><button id="od-out">中斷連線</button></div>
+  <div class="dialog-actions"><button class="outline" data-close>關閉</button></div>
+ </dialog>
  <section id="quark-trial" hidden aria-label="夸克網盤試用">
   <div class="trial-actions"><strong>夸克網盤 · 試用</strong>
    <select id="quark-book" aria-label="選擇一本書"><option value="">山茶試讀（範例）</option></select>
@@ -2367,6 +2392,7 @@ async function snapshot() {
   return new Blob([JSON.stringify({format:'camellia-hill-v2', defaultLayout, fullShelf:true, removedSamples, date:new Date().toISOString(), books:records, categories, progress, latest, size})], {type:'application/json'});
 }
 function queueBackup(delay = 900) {
+  if(!driveTrial?.owns(currentBook))driveTrial?.schedule(delay);
   if (!backupFolder || !readyForBackup) return;
   clearTimeout(backupTimer);
   backupTimer = setTimeout(() => writeBackup(false), delay);
@@ -3308,6 +3334,7 @@ storedBooks().then(stored => {
   return applyDirectoryRevision(stored).catch(()=>false).then(updated=>({stored,updated}));
 }).then(({stored,updated})=>{
   shelfReady=true;
+  driveTrial?.schedule();
   for(const record of stored){
     if(record.removedSample&&isSample(record)){
       books=books.filter(b=>b.id!==record.id);
@@ -3321,7 +3348,7 @@ storedBooks().then(stored => {
   setupBackup().then(()=>{if(updated)queueBackup();});
 }).catch(() => { $('status').textContent = '此瀏覽器目前無法存取本地書庫，仍可開啟試讀。'; });
 
-if(window.location?.hash==='#onedrive'){
+if(window.location?.hash==='#onedrive'||(setting('hill-drive-owner','')&&setting('hill-drive-owner','')!=='paused'&&!window.location?.hash)){
   $('od').hidden=false;
   function driveScript(src,ready){
     const script=document.createElement('script');
@@ -3329,7 +3356,7 @@ if(window.location?.hash==='#onedrive'){
     script.onerror=()=>{$('od-msg').textContent='載入失敗，請重新整理。';};
     document.head.append(script);
   }
-  driveScript('msal-4.30.0.min.js',()=>driveScript('drive-trial.js?v=3603760d26',()=>{}));
+  driveScript('msal-4.30.0.min.js',()=>driveScript('drive-trial.js?v=57fd60d989',()=>{}));
 }
 </script>
 </body></html>
