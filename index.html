@@ -533,8 +533,8 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
     <div class="sheet-tools"><button id="sheet-prev" class="outline">上一頁</button>
     <input type="number" id="sheet-no" min="1" aria-label="跳至頁碼"><span id="sheet-count"></span>
     <button id="sheet-next" class="outline">下一頁</button></div>
-    <div class="sheet-tools"><select id="local-face" aria-label="選取文字的字體"><option selected disabled hidden>選字字體</option><option>楷體</option><option>宋體</option><option>游明朝</option><option>黑體</option><option>Georgia</option><option>Times New Roman</option><option value="">跟隨全書</option></select>
-    <select id="local-size" aria-label="選取文字的字號"><option selected disabled hidden>選字字號</option><option value="12">12 px</option><option value="13">13 px</option><option value="14">14 px</option><option value="15">15 px</option><option value="16">16 px</option><option value="17">17 px</option><option value="18">18 px</option><option value="19">19 px</option><option value="20">20 px</option><option value="21">21 px</option><option value="22">22 px</option><option value="23">23 px</option><option value="24">24 px</option><option value="25">25 px</option><option value="26">26 px</option><option value="27">27 px</option><option value="28">28 px</option><option value="29">29 px</option><option value="30" selected>30 px</option><option value="31">31 px</option><option value="32">32 px</option><option value="33">33 px</option><option value="34">34 px</option><option value="35">35 px</option><option value="36">36 px</option><option value="37">37 px</option><option value="38">38 px</option><option value="39">39 px</option><option value="40">40 px</option><option value="41">41 px</option><option value="42">42 px</option><option value="43">43 px</option><option value="44">44 px</option><option value="45">45 px</option><option value="46">46 px</option><option value="47">47 px</option><option value="48">48 px</option><option value="">跟隨全書</option></select>
+    <div class="sheet-tools"><select id="local-face" aria-label="選取文字的字體"><option value="auto" selected disabled hidden>字體</option><option>楷體</option><option>宋體</option><option>游明朝</option><option>黑體</option><option>Georgia</option><option>Times New Roman</option><option value="">跟隨全書</option></select>
+    <select id="local-size" aria-label="選取文字的字號"><option value="auto" selected disabled hidden>字號</option><option value="12">12 px</option><option value="13">13 px</option><option value="14">14 px</option><option value="15">15 px</option><option value="16">16 px</option><option value="17">17 px</option><option value="18">18 px</option><option value="19">19 px</option><option value="20">20 px</option><option value="21">21 px</option><option value="22">22 px</option><option value="23">23 px</option><option value="24">24 px</option><option value="25">25 px</option><option value="26">26 px</option><option value="27">27 px</option><option value="28">28 px</option><option value="29">29 px</option><option value="30" selected>30 px</option><option value="31">31 px</option><option value="32">32 px</option><option value="33">33 px</option><option value="34">34 px</option><option value="35">35 px</option><option value="36">36 px</option><option value="37">37 px</option><option value="38">38 px</option><option value="39">39 px</option><option value="40">40 px</option><option value="41">41 px</option><option value="42">42 px</option><option value="43">43 px</option><option value="44">44 px</option><option value="45">45 px</option><option value="46">46 px</option><option value="47">47 px</option><option value="48">48 px</option><option value="">跟隨全書</option></select>
     </div>
     <label id="flow-label">本書排版<select id="flow"><option>直排</option><option>橫排</option><option>英文橫排</option><option>英文詩集</option></select></label>
     <div id="global-size"><span>全書字號</span><input type="hidden" id="range-size"><button type="button" class="outline" id="smaller" aria-label="縮小全書字號">A−</button><button type="button" class="outline" id="larger" aria-label="放大全書字號">A＋</button></div>
@@ -1302,7 +1302,10 @@ function pieces(line,pos,runs=[],put){
   if(cursor<line.length)put(line.slice(cursor));
   if(!line)put('　');
 }
+let draftLines=[];
 function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
+  const preview=box!==page;
+  if(preview)draftLines=[];
   s=screenLayout(s);
   body.lang=bookLang(s);
   const w=page.clientWidth,h=page.clientHeight,v=isVertical(s);
@@ -1342,6 +1345,7 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
       const extent=Math.max(1,h-s.top-s.bottom);
       const cap=v?extent/(label.length+number.length+4+(indent?2:0)):Infinity;
       const size=Math.min(s.size*(indent ? .9 : 1),cap);
+      if(preview)draftLines.push({start:pos+base,end:pos+base+line.length,face:'宋體',size});
       item.className='print-index';
       item.style.cssText='width:'+(s.size*s.leading)+'px;height:'+extent+'px;font-size:'+size+'px;padding-top:'+(indent?2:0)+'em';
       if(active)item.onclick=()=>{showPage(locate(readerCuts,target));remember();page.focus({preventScroll:true});};
@@ -1383,7 +1387,13 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
     }
     el.style.cssText=tag==='p'?'margin:0;margin-block-end:'+s.gap+'em;text-indent:'+(continued?0:s.indent)+'em':'margin:0 0.5em;font-size:1.25em';
     if(verse)el.style.cssText=verseCSS(title,!line.trim(),continued||map.wraps?.has(base+row),s);
-    if(navLevel(mark,tag,false,text,row)===2){
+    const subheading=navLevel(mark,tag,false,text,row)===2;
+    if(preview){
+      const scale=subheading?1.08:title?(verse?1.4:1.25):1;
+      draftLines.push({start:pos+base,end:pos+base+line.length,
+        face:verse&&title?'Baskerville':s.face,size:Number((s.size*scale).toFixed(2))});
+    }
+    if(subheading){
       el.style.fontSize='1.08em';
       if(mark?.number&&!numberedSection.test(line.trim())){
         const num=document.createElement('span');num.textContent=mark.number;
@@ -1701,6 +1711,7 @@ function refreshDraft(refit=false){
     if(next)end=prior.length+next;
   }
   paint($('proof'),$('draft'),style,display,prior.length,end,fonts,align,start-prior.length,firstParagraph);
+  reflectSelection();
 }
 function loadSheet(n){
   sheet=Math.min(cuts.length-1,Math.max(0,n));
@@ -1716,7 +1727,7 @@ function loadSheet(n){
   $('sheet-count').textContent=' / '+cuts.length+' 頁';
   $('sheet-prev').disabled=!sheet;$('sheet-next').disabled=sheet===cuts.length-1;
   $('options').scrollTop=0;
-  $('font-note').textContent='選取正文後，選擇字體或字號即可預覽。';
+  $('font-note').textContent='';
   refreshDraft();updateManual();
 }
 function goSheet(n){
@@ -1732,6 +1743,7 @@ function manualPosition(){
 }
 function updateManual(){
   if(!cuts||!studio.open)return;
+  reflectSelection();
   const joined=joinedPages.some(([a])=>a===cuts[sheet]);
   $('join-page').disabled=!joined&&!sheet;
   $('join-page').textContent=joined?'取消併頁':'併入上一頁';
@@ -1740,7 +1752,7 @@ function updateManual(){
   $('manual-page').textContent=remove?'取消手動分頁':'在此分頁';
   $('manual-page').title=remove?'移除此處的手動分頁，恢復自動排版':'游標之後的文字從下一頁開始';
 }
-for(const event of ['selectionchange','click','keyup','select'])manuscript.addEventListener(event,updateManual);
+for(const event of ['selectionchange','click','keyup','select','pointerup'])manuscript.addEventListener(event,updateManual);
 $('join-page').onclick=()=>{
   if(composing)return;
   syncSheet();
@@ -1807,23 +1819,68 @@ studio.onkeydown=e=>{
     e.preventDefault();goSheet(sheet+(e.key==='PageUp'?-1:1));
   }
 };
+// Read existing formatting without changing the manuscript or starting pagination.
+function selectionFormat(a,b){
+  let face,size,lo=0,hi=fonts.length;
+  while(lo<hi){
+    const mid=(lo+hi)>>1;
+    if(fonts[mid][1]<=a)lo=mid+1;else hi=mid;
+  }
+  let line=0;
+  while(a<b){
+    while(lo<fonts.length&&fonts[lo][1]<=a)lo++;
+    while(line<draftLines.length&&draftLines[line].end<=a)line++;
+    const run=fonts[lo],block=draftLines[line];
+    const local=run&&run[0]<=a?run:null;
+    const base=block&&block.start<=a?block:null;
+    const end=Math.min(b,local?local[1]:run?.[0]??b,base?base.end:block?.start??b);
+    if(!/^[\r\n]+$/.test(manuscript.value.slice(a-cuts[sheet],end-cuts[sheet]))){
+      const f=local?.[2]||base?.face||$('face').value;
+      const z=local?.[3]||base?.size||draftSize;
+      if(face===undefined){face=f;size=z;}
+      else{
+        if(face!==f)face=null;
+        if(size!==z)size=null;
+        if(face===null&&size===null)break;
+      }
+    }
+    a=end;
+  }
+  return {face,size};
+}
+function reflectSelection(){
+  if(!studio.open||editingFront||composing||!cuts)return;
+  const a=manuscript.selectionStart,b=manuscript.selectionEnd;
+  const format=a<b?selectionFormat(cuts[sheet]+a,cuts[sheet]+b):{};
+  for(const key of ['face','size']){
+    const select=$('local-'+key),value=format[key];
+    select.disabled=a===b;
+    if(value!=null){
+      if(select.value!==String(value))select.value=String(value);
+      if(select.value===String(value))continue;
+    }
+    // The first option also displays derived styles, such as a 1.25em title.
+    const label=value===null?(key==='face'?'混合字體':'混合字號'):
+      value===undefined?(key==='face'?'字體':'字號'):key==='face'?value:Number(value.toFixed(2))+' px';
+    const hint=select.options?.[0];
+    if(hint&&hint.textContent!==label)hint.textContent=label;
+    if(select.selectedIndex!==0)select.selectedIndex=0;
+  }
+}
 for(const property of ['face','size']){
   const select=$('local-'+property);
   select.onchange=()=>{
-    styleSelection(property);
-    select.selectedIndex=0;
+    const a=manuscript.selectionStart,b=manuscript.selectionEnd;
+    if(a===b||select.value==='auto'){reflectSelection();return;}
+    const face=property==='face'?select.value:'';
+    const size=property==='size'?Number(select.value)||undefined:undefined;
+    syncSheet();
+    replaceRuns(cuts[sheet]+a,cuts[sheet]+b,b-a,face,size,property);
+    manuscript.focus({preventScroll:true});
+    refreshDraft(property==='size');
+    queueLayout();
   };
 }
-function styleSelection(property){
-  syncSheet();
-  const a=manuscript.selectionStart,b=manuscript.selectionEnd;
-  if(a===b){$('font-note').textContent='請先在本頁正文中選取文字。';return;}
-  const f=property==='face'?$('local-face').value:'';
-  const z=property==='size'?Number($('local-size').value)||undefined:undefined;
-  replaceRuns(cuts[sheet]+a,cuts[sheet]+b,b-a,f,z,property);
-  $('font-note').textContent='已套用'+(property==='face'?(f||'全書字體'):(z?z+' px':'全書字號'))+'，可在預覽中查看。';
-  manuscript.focus();refreshDraft(property==='size');queueLayout();
-};
 function draftKey(){return JSON.stringify([$('use-front').checked,$('ename').value,$('eauthor').value,draftText,fonts,align,manualCuts,joinedPages,draftNav,readStyle(),$('as-default').checked]);}
 let previousType,previousFlow,previousEnglish,draftSize;
 function resizeDraft(size){
