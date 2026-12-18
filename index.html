@@ -527,10 +527,7 @@ dialog #dev-sprig[data-dock="row"]{height:36px;width:39px}
   <section id="dev-work" hidden>
    <p id="dev-view"></p>
    <label>需求<textarea id="dev-request" maxlength="1000" rows="4" placeholder="想讓書房怎麼變？請描述希望實現的效果。"></textarea></label>
-   <details id="dev-project"><summary>網站專案</summary>
-    <label>Mac 短使用者名稱或專案完整路徑<input id="dev-dir" spellcheck="false" autocapitalize="none" placeholder="例如 mei 或 /Users/mei/camellia-hill"></label>
-    <small id="dev-target"></small>
-   </details>
+   <small id="dev-target" style="overflow-wrap:anywhere"></small>
    <p>只傳送網站需求與介面資訊。程式修改及發佈使用本機 Codex 的專案權限。</p>
   </section>
   <p id="dev-message" role="status"></p>
@@ -5086,7 +5083,7 @@ if(cloudMode){
 function setupWorkshop(){
   if(typeof MutationObserver==='undefined'||!$('dev-sprig'))return;
   const sprig=$('dev-sprig'),panel=$('dev-panel'),key=$('dev-key'),form=$('dev-form');
-  const work=$('dev-work'),request=$('dev-request'),dir=$('dev-dir'),action=$('dev-action'),msg=$('dev-message');
+  const work=$('dev-work'),request=$('dev-request'),action=$('dev-action'),msg=$('dev-message');
   const stages={'studio':'編輯與排版','chapter-panel':'目錄','fn-panel':'註釋','ai-panel':'AI 排版','od-menu':'OneDrive','book-info':'書籍資料','manage':'書櫃管理','bin':'回收站','category-dialog':'編輯書櫃','backup-panel':'備份與還原','import-dialog':'匯入書籍'};
   let stack=[],epoch=0,preset='',view='';
   const current=()=>stack.filter(x=>x.open&&x!==panel).at(-1);
@@ -5117,19 +5114,13 @@ function setupWorkshop(){
   window.addEventListener('resize',dock);
   window.addEventListener('scroll',()=>{if(!current())dock()},{passive:true});
   dock();
-  function project(){
-    const value=dir.value.trim().replace(/\/+$/,'');
-    const path=/^[A-Za-z0-9_][\w.-]*$/.test(value)?'/Users/'+value+'/camellia-hill':value;
-    if(!preset||!/^\/Users\/[\w][\w.-]*\/(?:[^/]+\/)*camellia-hill$/.test(path)||
-       /[\x00-\x1F]|\/(?:\.{1,2}|OneDrive[^/]*|\.git)(?:\/|$)/i.test(path))return '';
-    return path;
-  }
-  dir.oninput=()=>{$('dev-target').textContent=project()||'請指定獨立的 camellia-hill 網站專案。'};
+  const path='/Users/zhangyizhou/camellia-hill';
+  $('dev-target').textContent='網站專案　'+path;
   function lock(){
-    epoch++;preset='';view='';msg.textContent='';key.value=request.value=dir.value='';
-    $('dev-view').textContent=$('dev-target').textContent='';
+    epoch++;preset='';view='';msg.textContent='';key.value=request.value='';
+    $('dev-view').textContent='';
     work.hidden=true;$('dev-gate').hidden=false;key.disabled=false;
-    request.required=dir.required=false;action.disabled=false;action.textContent='開啟';
+    request.required=false;action.disabled=false;action.textContent='開啟';
     $('dev-close').textContent='取消';
   }
   function openWorkshop(){
@@ -5163,11 +5154,6 @@ function setupWorkshop(){
       const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(16,28)},k,buf.slice(28));
       if(token!==epoch||!panel.open)return;
       preset=new TextDecoder().decode(plain);
-      const defaultProject='/Users/zhangyizhou/camellia-hill';
-      dir.value=String(setting('hill-workshop-project','')).trim().replace(
-        /^(\/Users\/[\w.-]+)\/Documents\/Codex\/2026-12-17\/new-chat-5\/camellia-hill\/?$/,'$1/camellia-hill');
-      if(!dir.value||project()==='/Users/yzhouzhang/camellia-hill')dir.value=defaultProject;
-      dir.oninput();$('dev-project').open=!project();
       $('dev-gate').hidden=key.disabled=true;
       work.hidden=false;request.required=true;
       $('dev-view').textContent=view;action.textContent='在 Codex 開啟';$('dev-close').textContent='關閉並上鎖';
@@ -5181,8 +5167,7 @@ function setupWorkshop(){
     if(!panel.open||action.disabled)return;
     msg.textContent='';
     if(!preset)return unlock();
-    const path=project(),goal=request.value.trim();
-    if(!path){$('dev-project').open=true;msg.textContent='請核對網站專案路徑。';dir.focus();return}
+    const goal=request.value.trim();
     if(!goal){msg.textContent='請填寫需求。';request.focus();return}
     const task=[
       '海榴書房 · 網站開發。以命令列直接實作並測試，不操作使用者的瀏覽器。實際專案為 ttthinker/camellia-hill，網站 https://ttthinker.github.io/camellia-hill/ 。',
@@ -5193,7 +5178,6 @@ function setupWorkshop(){
       '遵守專案發佈指引，透過 git push 使用本機既有 Git 授權。測試通過後僅提交必要網站檔案至上述儲存庫 main，執行 git push origin main，禁止強推。核對遠端提交及 GitHub Pages 實際回傳的更新內容。回報變更、測試、上線狀態及限制。'
     ].join('\n');
     const url='codex://threads/new?prompt='+encodeURIComponent(task)+'&path='+encodeURIComponent(path);
-    save('hill-workshop-project',path);
     msg.textContent='已請求開啟 Codex，請在專案中核對並送出。';
     window.location.href=url;
   };
