@@ -1819,7 +1819,16 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=
       }
     }
     if(target!==undefined)el.style.cssText='margin:0;padding:0;text-indent:0';
-    el.style.cssText+=alignCSS(align[continued?first:base+row]);
+    const mode=align[continued?first:base+row];
+    el.style.cssText+=alignCSS(mode);
+    // A page fragment is not a paragraph ending. Preview and probes may only
+    // contain the current slice, so check the complete manuscript as well.
+    if(mode==='justify'&&tag==='p'&&!verse&&target===undefined&&row+line.length===end){
+      const source=box===page?readerTypeset:draftText;
+      const next=base+end;
+      if(next<source.length&&source[next]!=='\n'&&!(box===page?(readerView||currentBook)?.pageBreaks:manualCuts)?.includes(next))
+        el.style.textAlignLast='justify';
+    }
     writeNotedLine(output,line,pos+base,runs,measuring||target!==undefined?null:preview?draftNotes:readerNotes,v,preview);
     frag.append(el);
   },box===page?(readerView||currentBook)?.pageBreaks:manualCuts,base);
@@ -3940,6 +3949,7 @@ function aiDraft(){
     '核對 camellia-hill-v2、books[0].id、書名、文字欄位與標題。正文僅將 CRLF 或 CR 換為 LF，按 UTF-8 核對全文 SHA-256。位置為從零起算的 UTF-16 索引，含起點不含終點。版本不符或同步衝突就停止。',
     '逐段校對完整選區，選整章時涵蓋所有小節、引文、註腳與圖說。有指定原稿時逐頁對照 PDF 原頁，不只抽查或照抄 OCR 層。直接修正有確切依據的錯別字、OCR 誤辨、標點與漏衍字，亂碼須據原頁還原。繁體中文依本書既有出版慣例統一引號、書名號及全半形。保留原意、專名、外文和引文。原件缺失或無法讀取時說明限制，只改可確證之處，疑點保留並列出。明確要求不改字時僅排版。',
     '先讀同書「版式參照」範圍的實際 runs、align、outline、換行和分頁。分別比對章名、小節、正文、引文與註腳，沿用已排好前文的字體、字號、對齊、縮排、行段距與分頁慣例。不要套用目錄或封面樣式。參照欠缺時往前找同類已排內容，仍無則保留現有樣式。只在選區內調整局部格式，不改全書 layout、前章或其他章節，不縮字湊頁。'+rule,
+    ['直排','橫排'].includes(aiSource.版式.flow)?'中文普通正文預設兩端對齊。整理換行後，按最終 edited 每個自然段段首的 UTF-16 索引逐段寫入 books[0].align[段首]="justify"，含新增、拆分及合併後的段落，讀回逐段核對。保留明確指定的其他對齊方式。章名、小節標題、目錄、詩行、引文、圖說及註文各沿用原版式。段末自然收尾，不插空格或硬換行湊齊。':'',
     '逐條校對註號和註文，核對原頁、外文引文、文獻資料、OCR 誤辨、漏註、重號、錯位及誤入正文的註腳。只把確定配對的①、¹、[1]等原註移至 books[0].notes，保留完整註文。遇到重複或不明配對，保留原文並回報，不猜測、不造註，不把數學冪、年份、章節號當成註號。',
     'notes 是按位置排序的物件陣列，每項為 {"at":123,"text":"註文"}，at 是最終 edited 中被註字後、從零計算的 UTF-16 偏移，不含空格或換行。正文不重複插入註號或尾註。網站按章自動編號，直排小號靠右、隨字不拆頁、可點閱及列出章末註。保留已有註釋，重映射所有 at，尤其是選區以後的註釋。逐一驗證引用和註文完整，報告處理數和待確認項。',
     '結果寫入 books[0].edited，保留 content。若顯示另有轉換，先確認轉換一致，否則停止。依 UTF-16 重映射 runs、align、outline 的鍵與 target、pageBreaks、pageJoins。保留目錄連結、手動分頁和進度。驗證範圍外文字和樣式不變、選區與前文章節版式一致、索引有效。寫前再核對原檔，安全替換並讀回驗證，無變動不寫。報告校改及依據、疑點、版式參照與驗證結果，區分本機寫入和雲端同步。',
