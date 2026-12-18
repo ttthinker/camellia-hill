@@ -46,6 +46,7 @@ driveTrial=(()=>{
     catch{throw failure('無法取得授權，請檢查網路或重新登入。');}
     let res;try{res=await fetch(url.href,{...options,redirect:'error',cache:'no-store',credentials:'omit',
       headers:{Authorization:'Bearer '+auth.accessToken,...options.headers}});}catch{throw transport((options.method==='PUT'?'上傳':'OneDrive 請求')+'沒有收到回應。');}
+    if(res.status===400)throw Object.assign(failure('OneDrive 拒絕了請求（HTTP 400）。'),{status:400});
     if(!res.ok)throw failure(({
       401:'授權已失效，請重新登入。',403:'請核對 OneDrive 帳戶與 Files.ReadWrite.AppFolder 權限。',
       404:'找不到雲端檔案或資料夾，請重新整理。',409:'檔案已存在，請重新整理。',
@@ -109,21 +110,38 @@ driveTrial=(()=>{
     if(!state||state.book!==book||state.owner!==owner()||!uuid.test(book.id)||name!=='proof-'+book.id+'.pdf'||file.type!=='application/pdf'||!file.size)
       throw failure('請重新開啟 OneDrive 書籍。');
     const tag=state.tag;
-    const verify=async()=>{
-      const info=await api(item(state.file)+'?$select=eTag');
+    const verify=async stage=>{
+      let info;
+      try{info=await api(item(state.file)+'?$select=id,eTag');}
+      catch(e){if(e.status===400)throw failure(stage+'核對書檔版本失敗（HTTP 400）。');throw e;}
       if(state!==opened||state.owner!==owner()||!tag||info.eTag!==tag||state.tag!==tag)
         throw failure('雲端書籍已變動，請重新整理後再校對。');
     };
-    await verify();
-    progress(0,file.size);
-    const saved=file.size>16*1024*1024?await multipart(name,file,true,(off,total)=>{
-      if(state!==opened||state.owner!==owner()||state.tag!==tag)throw failure('雲端書籍已變動。');
-      progress(off,total);
-    }):await api(pathFor(name)+'?@microsoft.graph.conflictBehavior=replace',{
-      method:'PUT',headers:{'Content-Type':'application/pdf'},body:file
-    });
+    const send=async chunks=>{
+      progress(0,file.size);
+      if(!chunks)return api(pathFor(name),{
+        method:'PUT',headers:{'Content-Type':'text/plain'},body:file
+      });
+      return multipart(name,file,true,(off,total)=>{
+        if(state!==opened||state.owner!==owner()||state.tag!==tag)throw failure('雲端書籍已變動。');
+        progress(off,total);
+      });
+    };
+    let chunks=file.size>16*1024*1024,saved;
+    await verify('上傳前');
+    for(let attempt=0;attempt<2;attempt++){
+      try{saved=await send(chunks);break;}
+      catch(e){
+        // Only retry a rejected Graph request, never an ambiguous transfer.
+        if(e.status!==400)throw e;
+        if(attempt||file.size>250000000)
+          throw failure((chunks?'建立校樣分段上傳工作階段':'直接上傳校樣')+'失敗（HTTP 400）。');
+        await verify('重試前');
+        chunks=!chunks;
+      }
+    }
     if(!saved?.id||saved.name!==name||saved.size!==file.size)throw failure('無法核實校樣大小，請重試。');
-    await verify();
+    await verify('上傳後');
   }
   const upload=(path,data,headers={})=>api(path,{method:'PUT',headers:{'Content-Type':'text/plain',...headers},body:JSON.stringify(data)});
   const pathFor=name=>item(root)+':/'+encodeURIComponent(name)+':/content';
