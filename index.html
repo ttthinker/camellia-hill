@@ -2637,7 +2637,7 @@ function renderLibrary() {
   $('cabinets').replaceChildren(...sub.map((key,i)=>cabinetCard(key,i,active)));
   $('cabinets').hidden=!sub.length;
   const direct=active.filter(b=>b.category===currentCategory);
-  const cards=direct.map((book,i)=>managedTile(tile(titleOf(book),isSample(book)?[book.author,'試讀'].filter(Boolean).join(' · '):(book.author||'本地藏書'),colors[(categories.indexOf(currentCategory)+i)%colors.length],()=>openBook(book)),byline(book),()=>manageBook(book)));
+  const cards=direct.map((book,i)=>managedTile(tile(titleOf(book),isSample(book)?[book.author,'試讀'].filter(Boolean).join(' · '):(book.author||'本地藏書'),colors[(categories.indexOf(currentCategory)+i)%colors.length],()=>openBook(book,book.front?-1:undefined)),byline(book),()=>manageBook(book)));
   $('book-group').hidden=!sub.length||!cards.length;
   grid.hidden=!cards.length&&!!sub.length;
   grid.replaceChildren(...cards);
@@ -2960,7 +2960,7 @@ function showPage(i){
   $('position').textContent=(readerIndex+1)+' / '+readerCuts.length;
 }
 function remember() {
-  if (!currentBook || page.hidden || $('reader').hidden) return;
+  if (!currentBook || showingFront || page.hidden || $('reader').hidden) return;
   progress[currentBook.id] = ratio();
   save('jj-progress', progress);
   queueBackup(30000);
@@ -2998,7 +2998,7 @@ function drawBook(pos){
   $('open-index').hidden=!readerOutline.length;
   $('open-index').textContent=isVerse(look)?'詩目':'目錄';
   const start=pos===undefined?Math.round((progress[currentBook.id]||0)*(readerCuts.length-1)):locate(readerCuts,pos);
-  showPage(currentBook.front&&(pos===-1||pos===undefined&&!start)?-1:start);
+  showPage(pos===-1&&currentBook.front?-1:start);
 }
 function turn(direction){showPage((showingFront?-1:readerIndex)+direction);remember();}
 function resizeText(amount){
