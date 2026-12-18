@@ -615,6 +615,8 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
     </div>
     <div id="ranges"></div>
     <label class="tick"><input id="as-default" type="checkbox">也用作新匯入書籍的預設排版</label>
+    <button id="show-versions" type="button" class="quiet" aria-expanded="false" aria-controls="version-list" hidden>版本紀錄</button>
+    <div id="version-list" hidden role="status"></div>
     <button id="revert" class="quiet">還原全書原文</button></details>
     <p>停筆後自動調整分頁，手動分頁優先。匯出包含全書修改。</p>
     <div id="exports" class="tools"></div>
@@ -646,6 +648,10 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 #ai-panel label span{margin-left:8px}
 #ai-excerpt{white-space:pre-wrap;overflow:auto;max-height:18dvh;overflow-wrap:anywhere;border-left:2px solid var(--petal);padding-left:14px;font:16px/1.75 var(--serif);margin:12px 0 20px}
 #ai-panel textarea{width:100%;box-sizing:border-box;background:var(--field);border:1px solid var(--rule);border-radius:4px;color:var(--ink);padding:9px;font:16px/1.6 var(--serif);resize:vertical;margin:7px 0 0}
+#version-list{font:14px/1.7 var(--sans);color:var(--muted);margin:8px 0}
+#version-list>div{display:flex;align-items:center;gap:10px;justify-content:space-between;border-top:1px solid var(--rule);padding:8px 0}
+#version-list span{overflow-wrap:anywhere}
+#version-list button{flex:none;font-size:14px;padding:5px 10px}
 #ai-directory{font:14px/1.7 var(--sans);color:var(--muted)}
 #ai-directory summary{cursor:pointer}
 #ai-path{box-sizing:border-box;width:100%;margin-top:6px}
@@ -2233,7 +2239,38 @@ function setTypography(style){
   $('face').value=style.face;
   for(const k of ['leading','tracking','indent','gap'])$('range-'+k).value=style[k];
 }
+$('show-versions').onclick=async()=>{
+  const list=$('version-list'),button=$('show-versions');
+  if(!list.hidden){list.hidden=true;button.setAttribute('aria-expanded','false');return}
+  syncSheet();
+  list.hidden=false;button.setAttribute('aria-expanded','true');
+  list.textContent='正在讀取…';button.disabled=true;
+  try{
+    const saved=await driveTrial.versions();
+    list.textContent=saved.length?'最近三次修改前的版本':'目前尚無較早版本。';
+    for(const [i,v] of saved.entries()){
+      const row=document.createElement('div'),label=document.createElement('span'),restore=document.createElement('button');
+      label.textContent=(i+1)+' · '+new Date(v.time).toLocaleString('zh-TW',{hour12:false})+' · '+v.title;
+      restore.type='button';restore.className='outline';restore.textContent='恢復';
+      restore.onclick=async()=>{
+        syncSheet();
+        if(draftKey()!==beforeDraft){$('edit-note').textContent='請先儲存目前的修改。';return}
+        if(!confirm('恢復「'+label.textContent+'」？目前版本會保留在版本紀錄。'))return;
+        const area=$('desk');
+        area.inert=true;$('commit').disabled=$('discard').disabled=true;
+        try{await v.restore()}
+        catch(e){$('edit-note').textContent='未能恢復。'+e.message}
+        finally{area.inert=false;$('commit').disabled=$('discard').disabled=false}
+      };
+      row.append(label,restore);list.append(row);
+    }
+  }catch(e){list.textContent=e.message}
+  finally{button.disabled=false}
+};
 $('edit').onclick=()=>{
+  $('show-versions').hidden=!driveTrial?.owns(currentBook);
+  $('show-versions').setAttribute('aria-expanded','false');
+  $('version-list').hidden=true;$('version-list').replaceChildren();
   stopLayout();composing=false;
   draftSize=look.size;previousType=null;previousEnglish=null;previousFlow=look.flow;
   remember();
@@ -3401,6 +3438,9 @@ const ratio=()=>readerIndex/Math.max(1,readerCuts.length-1);
 const aiPanel=$('ai-panel');
 let aiSource=null,aiEpoch=0;
 async function showAiSource(entry,entries){
+  if(driveTrial?.hasCheckpoint&&!driveTrial.hasCheckpoint(currentBook)){
+    $('font-note').textContent='版本備份尚未完成。請先重新整理，確認備份後再進行 AI 排版。';return
+  }
   const file=driveTrial?.sourceName?.(currentBook);
   if(!file||/[\\/]/.test(file)){$('font-note').textContent='請先開啟 OneDrive 書庫中的書。';return}
   if(draftKey()!==beforeDraft){$('font-note').textContent='請先儲存本書，再選擇排版章節，以免覆蓋尚未儲存的修改。';return}
@@ -3807,7 +3847,7 @@ if(cloudMode){
     script.onerror=()=>{$('cloud-note').textContent='OneDrive 載入失敗，請重新整理。';$('od-state').textContent='連接失敗';$('od-msg').textContent='載入失敗，請重新整理。';};
     document.head.append(script);
   }
-  driveScript('msal-4.30.0.min.js',()=>driveScript('cloud-library.js?v=78b692b3ae',()=>{}));
+  driveScript('msal-4.30.0.min.js',()=>driveScript('cloud-library.js?v=2ea7d379af',()=>{}));
 }
 </script>
 </body></html>

@@ -187,7 +187,7 @@ driveTrial=(()=>{
       if(next.has(id))throw failure('雲端有重複的書籍編號，請先保留兩份書檔並檢查。');
       const meta=validEntry(data[id])?data[id]:{title:match[2],category:'其他',author:''};
       const marker=byName.get('place-'+id+'.json');
-      const entry={...describe(meta),f,marker};
+      const entry={...describe(meta),f,marker,history:byName.get(historyName(id))};
       // A different writer can change the book without updating the index.
       if(!validEntry(data[id])||meta.tag&&meta.tag!==f.eTag){
         try{
@@ -207,6 +207,95 @@ driveTrial=(()=>{
   function assertReady(){
     if(!shelfReady||!owner()||app.getActiveAccount()?.homeAccountId!==owner())throw failure('請先登入 OneDrive。');
   }
+  // The head is a checkpoint for external edits while the reader is closed.
+  // Three distinct preceding editions are exposed for recovery.
+  const historyName=id=>'versions-'+id+'.json';
+  const historyError=()=>failure('版本紀錄無法核對，已保留原有備份。');
+  function edition(book){
+    const {category,deletedAt,...rest}=book;
+    const stable=readArchive(archive({...rest,layout:rest.layout||layoutOf({}),category:'其他'},0)).records[0];
+    delete stable.category;delete stable.deletedAt;
+    if(stable.edited===displayText({...stable,edited:undefined}))delete stable.edited;
+    for(const key of ['runs','align','pageBreaks','pageJoins','outline'])
+      if(stable[key]&&!Object.keys(stable[key]).length)delete stable[key];
+    if(!stable.front)delete stable.front;
+    return stable;
+  }
+  function restoreEdition(state,record){
+    const book={...record.book,category:state.book.category,deletedAt:state.book.deletedAt};
+    if(book.id!==state.book.id)throw historyError();
+    return readArchive(archive({...book,layout:book.layout||layoutOf({})},0)).records[0];
+  }
+  async function readHistory(state){
+    const id=state.book.id,entry=remote.get(id);
+    if(!entry||state.owner!==owner())throw historyError();
+    if(!entry.history)return {records:[]};
+    const {data,tag}=await read(entry.history.id);
+    entry.history.eTag=tag;
+    if(!tag||data?.bookId!==id||!Array.isArray(data.records)||!data.records.length||data.records.length>4)throw historyError();
+    for(const record of data.records){
+      if(!Number.isSafeInteger(record?.time)||record.book?.id!==id)throw historyError();
+    }
+    return {tag,records:data.records};
+  }
+  async function checkpoint(state,previous){
+    const id=state.book.id,entry=remote.get(id);
+    if(!entry||state.owner!==owner())throw historyError();
+    if(entry.checkedTag===state.tag)return;
+    // Store only version identifiers in the tab. Avoid fetching four copies on an unchanged reload.
+    const key='hill-versions-'+id;
+    const stamp=()=>JSON.stringify([state.owner,state.file,state.tag,entry.history?.id,entry.history?.eTag]);
+    try{
+      if(entry.history?.eTag&&sessionStorage.getItem(key)===stamp()){
+        entry.checkedTag=state.tag;return;
+      }
+    }catch{}
+    const history=await readHistory(state);
+    const records=history.records.slice();
+    function append(book){
+      const head=records[0];
+      if(head&&JSON.stringify(edition(head.book))===JSON.stringify(edition(book)))return;
+      records.unshift({time:Date.now(),book:JSON.parse(JSON.stringify(book))});
+    }
+    if(!records.length&&previous)append(previous);
+    append(state.book);
+    if(records[0]!==history.records[0]){
+      const data={bookId:id,records:records.slice(0,4)};
+      if(new Blob([JSON.stringify(data)]).size>100000000)throw failure('版本紀錄超過容量限制，未覆寫。');
+      const current=await api(item(state.file)+'?$select=eTag');
+      if(state.owner!==owner()||current.eTag!==state.tag)throw failure('書檔已有更新，請重新整理。');
+      const f=entry.history?await upload(item(entry.history.id)+'/content',data,{'If-Match':history.tag}):
+        await upload(pathFor(historyName(id))+'?@microsoft.graph.conflictBehavior=fail',data);
+      entry.history={id:f.id,eTag:f.eTag};
+      entry.history.eTag=await verify(f,data);
+    }
+    entry.checkedTag=state.tag;
+    try{sessionStorage.setItem(key,stamp())}catch{}
+  }
+  async function keepVersion(state,previous){
+    try{await checkpoint(state,previous);state.historyWarning=''}
+    catch(e){state.historyWarning='最新書稿已載入，版本紀錄尚未備份。'+explain(e)}
+  }
+  async function versions(){
+    const state=opened;
+    if(!state||busy||saving)throw failure('請稍候再試。');
+    await checkpoint(state);
+    const {records}=await readHistory(state);
+    if(opened!==state||!records.length||JSON.stringify(edition(records[0].book))!==JSON.stringify(edition(state.book)))
+      throw failure('已有更新，請重新整理。');
+    return records.slice(1).map(record=>({time:record.time,title:record.book.title,restore:async()=>{
+      if(state!==opened||state.book!==currentBook||draftKey()!==beforeDraft)throw failure('請先儲存目前的修改。');
+      const restored=restoreEdition(state,record);
+      const pos=readingAnchor(restored);
+      await driveTrial.commit(restored);
+      stopLayout();studio.close();
+      state.book=restored;displayBook(restored,pos);remember();
+      showHistoryWarning(state);
+    }}));
+  }
+  function showHistoryWarning(state){
+    if(state.historyWarning&&opened===state){el('sync').textContent=state.historyWarning;el('sync').hidden=false;}
+  }
   async function openRemote(id){
     return action(async()=>{
       assertReady();
@@ -218,9 +307,12 @@ driveTrial=(()=>{
       const entry=remote.get(id);
       delete entry.broken;Object.assign(entry,describe(state.book));entry.f.eTag=state.tag;
       if(state.book.deletedAt){present();throw failure('這本書已移至回收站。');}
+      await keepVersion(state);
+      if(currentBook||origin!==currentCategory)return;
       opened=state;latest=id;
+      try{sessionStorage.setItem('hill-open',JSON.stringify([owner(),id]))}catch{}
       el('sync').hidden=true;$('status').textContent='';
-      await openBook(state.book,state.book.front&&state.pos===0?-1:undefined);
+      await openBook(state.book,state.book.front&&state.pos===0?-1:undefined);showHistoryWarning(state);
     });
   }
   async function saveFile(state,book){
@@ -231,10 +323,14 @@ driveTrial=(()=>{
     if(!book.layout)book.layout=layoutOf(defaultLayout);
     const data=archive(book,state.pos);
     if(new Blob([JSON.stringify(data)]).size>100000000)throw failure('書檔超過線上閱讀大小限制。');
+    await checkpoint(state);
     const saved=await upload(item(state.file)+'/content',data,{'If-Match':state.tag});
     state.tag=await verify(saved,data);
     const x=remote.get(book.id);
     x.f.eTag=state.tag;Object.assign(x,describe(book));
+    const updated={...state,book};
+    await keepVersion(updated);
+    state.historyWarning=updated.historyWarning;
   }
   async function change(entries,next){
     return run(async()=>{
@@ -259,6 +355,7 @@ driveTrial=(()=>{
           if(!b.deletedAt||state.book.deletedAt!==b.deletedAt||x.f.eTag!==state.tag)throw failure('回收站已變更，請重新整理。');
           await api(item(x.f.id),{method:'DELETE',headers:{'If-Match':state.tag}});
           remote.delete(b.id);
+          if(x.history)await api(item(x.history.id),{method:'DELETE',headers:{'If-Match':x.history.eTag}});
           if(x.marker?.eTag)await api(item(x.marker.id),{method:'DELETE',headers:{'If-Match':x.marker.eTag}});
         }
         await writeCatalog();
@@ -398,7 +495,7 @@ driveTrial=(()=>{
     const file=el('file').files[0];el('file').value='';
     if(file)action(async()=>{try{return await migrate(file);}finally{present();}});
   };
-  // Check only the open document. No writes and no reload of an editor in progress.
+  // Refresh only the open document. Leave any editor in progress untouched.
   let watchTimer,checking=false;
   function watchBook(){
     if(!opened||opened.book!==currentBook)return;
@@ -448,17 +545,20 @@ driveTrial=(()=>{
       if(!readable(state)||state.tag!==tag||!info.eTag||info.id===state.file&&tag===info.eTag)return;
       const fresh=await fetchBook(state.book.id,{f:{id:info.id}},false);
       if(!readable(state)||state.tag!==tag||fresh.tag!==info.eTag||fresh.book.deletedAt)return;
+      await keepVersion(fresh,state.book);
+      if(!readable(state)||state.tag!==tag)return;
       const pos=readingAnchor(fresh.book);
       const previous=state.book,oldPos=showingFront?-1:readerCuts[readerIndex];
       state.book=fresh.book;
       try{displayBook(fresh.book,pos)}
       catch(e){state.book=previous;displayBook(previous,oldPos);throw e}
-      state.tag=fresh.tag;state.file=fresh.file;
+      state.tag=fresh.tag;state.file=fresh.file;state.historyWarning=fresh.historyWarning;
       Object.assign(entry.f,{id:state.file,eTag:state.tag});
       Object.assign(entry,describe(fresh.book));
       state.watchSince=0;
       remember();
       el('sync').textContent='已載入 OneDrive 最新版本。';el('sync').hidden=false;
+      showHistoryWarning(state);
       setTimeout(()=>{if(opened===state&&el('sync').textContent==='已載入 OneDrive 最新版本。')el('sync').hidden=true},3500);
     }catch(e){
       if(readable(state)&&state.watchSince){
@@ -493,7 +593,7 @@ driveTrial=(()=>{
         {tag,pos},state.marker?{'If-Match':state.marker.eTag}:{});
       state.marker=marker;
       if(remote.has(state.book.id))remote.get(state.book.id).marker=marker;
-      if(opened===state)el('sync').hidden=true;
+      if(opened===state){el('sync').hidden=true;showHistoryWarning(state)}
     }).catch(()=>{
       state.dirty=true;
       const note='閱讀進度未儲存，請檢查網路或重新整理。';
@@ -503,9 +603,16 @@ driveTrial=(()=>{
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else refresh();});
   window.addEventListener('pagehide',flush);
-  action(init);
+  action(init).then(()=>{
+    try{
+      if(!shelfReady||performance.getEntriesByType?.('navigation')?.[0]?.type!=='reload')return;
+      const [accountId,id]=JSON.parse(sessionStorage.getItem('hill-open')||'[]');
+      if(owner()===accountId&&remote.has(id)&&!remote.get(id).deletedAt&&!currentBook)openRemote(id);
+    }catch{}
+  });
   return {
-    open:openRemote,importBooks,purge,watchBook,
+    open:openRemote,importBooks,purge,watchBook,versions,
+    hasCheckpoint:b=>opened?.book===b&&remote.get(b.id)?.checkedTag===opened.tag,
     sourceName:b=>opened?.book===b?remote.get(b.id)?.f?.name:undefined,
     update:(b,fields)=>change([{id:b.id,fields}],categories),
     reorganize:(entries,next)=>change(entries.map(b=>({id:b.id,fields:{category:b.category}})),next),
@@ -515,7 +622,7 @@ driveTrial=(()=>{
       opened.pos=pos;opened.dirty=true;
       clearTimeout(timer);timer=setTimeout(flush,900);
     },
-    leave(){clearTimeout(watchTimer);flush();opened=null;el('sync').hidden=true;present();},
+    leave(){try{sessionStorage.removeItem("hill-open")}catch{}clearTimeout(watchTimer);flush();opened=null;el('sync').hidden=true;present();},
     async commit(book){
       if(!opened||busy||saving)throw failure('請稍後再試。');
       const state=opened;
@@ -525,7 +632,7 @@ driveTrial=(()=>{
         await saveFile(state,book);
         let note='已儲存至 OneDrive。';
         try{await writeCatalog();}catch{note='書檔已儲存。書櫃索引待更新，請重新整理。';warning=note;}
-        state.dirty=true;flush();present();message(note);
+        state.dirty=true;flush();present();message(note);showHistoryWarning(state);
       }catch(e){throw failure(explain(e));}
       finally{saving=false;}
     }
