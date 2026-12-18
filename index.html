@@ -843,7 +843,7 @@ function cabinetCard(key,i,active,paths=categories){
   label.className='cabinet-label';name.textContent=title;info.textContent=detail;
   label.append(name,info);btn.append(art,label);
   const row=managedTile(btn,title,()=>manageCategory(key));
-  if(!categories.includes(key))row.lastChild.hidden=true;
+  if(!categories.includes(key))row.children[1].hidden=true;
   return row;
 }
 function drawPath(){
@@ -1231,7 +1231,8 @@ function paginate(text,s,runs=[],prepared=false,breaks=[],joins=[]){
       const [a,b,...style]=runs[k];
       local.push([Math.max(a-from,0),Math.min(to,b)-from,...style]);
     }
-    const pages=pageRange(text.slice(from,to),s,local,from,from>0&&text[from-1]!=='\n');
+    const heading=from>0&&/^#{1,3}[ \t　]/.test(text.slice(from,from+4));
+    const pages=pageRange(text.slice(from,to),s,local,from,!heading&&from>0&&text[from-1]!=='\n');
     for(const pos of pages)result.push(from+pos);
     from=to;
   }
@@ -1324,15 +1325,26 @@ function paragraph(text,i){return i>0?text.lastIndexOf('\n',i-1)+1:0;}
 function alignCSS(mode){
   return alignments.includes(mode)&&mode!=='auto'?';text-align:'+mode+(mode==='justify'?'':';text-indent:0'):'';
 }
-function eachLine(text,start,end,emit){
-  let i=start;
+function eachLine(text,start,end,emit,breaks=[],base=0){
+  // A heading after a manual break can have no preceding newline.
+  // Split only at explicit heading markers, keeping every original offset.
+  const boundaries=[];
+  for(const offset of breaks||[]){
+    const at=offset-base;
+    if(at>=start&&at<end&&/^#{1,3}[ \t　]/.test(text.slice(at,at+4)))boundaries.push(at);
+  }
+  let i=start,k=0;
   while(i<end){
+    const heading=boundaries[k]===i;
+    if(heading)k++;
     let n=text.indexOf('\n',i);
     if(n<0||n>end)n=end;
-    const line=text.slice(i,n),continued=i>0&&text[i-1]!=='\n';
+    const split=boundaries[k]<n;
+    if(split)n=boundaries[k];
+    const line=text.slice(i,n),continued=!heading&&i>0&&text[i-1]!=='\n';
     const match=!continued&&line.trim().match(headingLine);
     emit(match?'h2':'p',match?match[1]:line,match?i+line.lastIndexOf(match[1]):i,continued,i);
-    i=n+1;
+    i=split?n:n+1;
   }
 }
 function pieces(line,pos,runs=[],put){
@@ -1362,7 +1374,7 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=
     while(end>start&&text[end-1]==='\n')end--;
   }
   eachLine(text,start,end,(tag,line,pos,continued,row)=>{
-    const mark=(box===page?currentBook?.outline:draftNav)?.[base+row];
+    const mark=(box===page?readerMarks:draftNav)?.[base+row];
     if(mark)tag=mark.level?'h2':'p';
     let entry=tag==='p'&&mark?.level!==0&&directoryRow(line);
     if(mark?.section){
@@ -1373,7 +1385,7 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=
     }
     if(!entry&&Number.isInteger(mark?.target)){
       const pages=box===page?readerCuts:cuts;
-      const outline=box===page?currentBook.outline:draftNav;
+      const outline=box===page?readerMarks:draftNav;
       const number=String(locate(pages,mark.target)+1).replace(/\d/g,n=>v?'〇一二三四五六七八九'[Number(n)]:n);
       const src=box===page?readerText:draftText;
       const dest=outline?.[mark.target];
@@ -1457,7 +1469,7 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=
       if(face)span.style.fontFamily=faces[face];if(z)span.style.fontSize=z+"px";span.textContent=part;output.append(span);
     });
     frag.append(el);
-  });
+  },box===page?currentBook?.pageBreaks:manualCuts,base);
   body.replaceChildren(frag);
   if(measuring){
     if(!body.offsetWidth||!body.offsetHeight)return null;
@@ -1700,7 +1712,12 @@ function fitJoins(pages,edit){
     const splits=[];
     let left=start;
     while(left<end){
-      const next=largestJoin(edit,left,end);
+      let next=largestJoin(edit,left,end);
+      if(next>left&&next<end){
+        const text=edit?draftText:readerTypeset;
+        const row=paragraph(text,next),mark=(edit?draftNav:readerMarks)?.[row];
+        if(row>left&&row<next&&(mark?.target!==undefined||mark?.section))next=row;
+      }
       if(next<=left){
         // Even one glyph cannot fit in this viewport. Keep the remaining
         // natural breaks so the reader can always advance.
@@ -2037,7 +2054,7 @@ $('edit').onclick=()=>{
   remember();
   $('ename').value=currentBook.title;
   $('eauthor').value=currentBook.author||'';
-  draftNav={...currentBook.outline};
+  draftNav={...readerMarks};
   joinedPages=(currentBook.pageJoins||[]).map(j=>j.slice());
   manualCuts=[...(currentBook.pageBreaks||[])];align={...currentBook.align};draftText=readerText;fonts=(currentBook.runs||[]).map(r=>r.slice());
   cuts=readerCuts.slice();verseMap=readingVerseMap;
@@ -2164,7 +2181,7 @@ function inferredLevel(name){
   if(/^(?:第\s*[零〇一二三四五六七八九十百千兩两壹贰叁0-9]+\s*(?:章|篇|部|卷|回|編|编)|[一二三四五六七八九十百]+、|(?:chapter|book|part)\s+(?:\d+|[IVXLCDM]+|one|two|three|four|five|six|seven|eight|nine|ten)\b)/i.test(name))return 1;
   return /^(?:總序|总序|序|序言|前言|導言|导言|緒論|绪论|引言|結語|结语|結論|结论|後記|后记|附錄|附录|跋|preface|foreword|introduction|prologue|epilogue|afterword|conclusion|appendix)$/i.test(name)?1:0;
 }
-function collectOutline(text,marks,style,poems){
+function collectOutline(text,marks,style,poems,breaks=[]){
   const entries=[],verse=isVerse(style);
   let inContents=false;
   eachLine(text,0,text.length,(tag,name,pos,continued,row)=>{
@@ -2182,14 +2199,30 @@ function collectOutline(text,marks,style,poems){
       return;
     }
     entries.push({row,level,name:navName(name,mark),original:label,explicit,listed:inContents&&!mark});
-  });
+  },breaks);
   // Omit only earlier matches from an explicit printed contents block.
   const last=new Map(entries.map(e=>[e.original,e.row]));
   const structured=entries.filter(e=>e.explicit===1).length>=2;
   return entries.filter(e=>(!e.listed||last.get(e.original)===e.row)&&
     (!structured||e.explicit||e.level===2||/^(?:第|[一二三四五六七八九十百]+、|chapter\b|part\b|book\b)/i.test(e.original)));
 }
-let readerOutline=[];
+let readerOutline=[],readerMarks={};
+function linkedSections(text,marks,entries){
+  const resolved={...marks};
+  const targets=new Map();
+  for(const e of entries){
+    if(e.level===2&&numberedSection.test(e.name))
+      targets.set(e.name,targets.has(e.name)?null:e.row);
+  }
+  for(const [offset,mark] of Object.entries(resolved)){
+    if(!mark.section||!Number.isInteger(mark.target))continue;
+    const label=headingAt(text,+offset),number=label.match(numberedSection)?.[1];
+    const target=targets.get(label);
+    if(number&&number!==mark.number&&Number.isInteger(target)&&target>+offset)
+      resolved[offset]={...mark,number,target};
+  }
+  return resolved;
+}
 const indexPanel=$('chapter-panel');
 const tocKeys=['tocMain','tocSub','tocMainFace','tocSubFace'];
 function styleIndex(style){
@@ -2223,7 +2256,7 @@ function openIndex(edit){
   if(edit&&composing)return;
   if(edit)syncSheet();
   const style=edit?readStyle():look;
-  const options=edit?collectOutline(draftText,draftNav,style,verseMap):readerOutline;
+  const options=edit?collectOutline(draftText,draftNav,style,verseMap,manualCuts):readerOutline;
   const points=edit?cuts:readerCuts;
   const at=edit?cuts[sheet]+(manuscript.selectionStart||0):readerCuts[readerIndex];
   const list=$('toc');
@@ -2291,7 +2324,7 @@ function xml(s){
 function publication(b){
   const nav=[],s=b.layout;
   const poem=isVerse(s)?verseIndex(b.edited):null;
-  const outline=new Map(collectOutline(b.edited,b.outline,s,poem).map(e=>[e.row,e]));
+  const outline=new Map(collectOutline(b.edited,b.outline,s,poem,b.pageBreaks).map(e=>[e.row,e]));
   let body='',i=0;
   const forced=new Set([...(b.pageBreaks||[]),...(b.pageJoins||[]).flatMap(([l,r])=>[l,r])].filter(p=>p>0&&p<b.edited.length).sort((a,b)=>a-b));
   let sectionStart=0;
@@ -2313,7 +2346,7 @@ function publication(b){
     if(isVerse(s)&&text)body+='</span>';
     body+='</'+tag+'>';
     i++;
-  });
+  },b.pageBreaks?.includes(sectionStart)?[sectionStart]:[]);
   sectionStart=sectionEnd;
   }
   const css='html{writing-mode:'+(isVertical(s)?'vertical-rl':'horizontal-tb')+'}body{margin:0;'+typeStyle(s)+'}p{margin:0;margin-block-end:'+s.gap+'em;text-indent:'+s.indent+'em}h2{font-size:1.25em;break-after:avoid}@media print{body{color:black;background:white}}';
@@ -2813,7 +2846,7 @@ function renderLibrary() {
   refreshQuarkTrial(local);
   const count=books.length-local.length;
   const active=driveTrial?.shelf(local)??local;
-  const paths=driveTrial?completePaths([...categories,...active.map(b=>b.category)]):categories;
+  const paths=completePaths([...categories,...active.map(b=>b.category)]);
   if(currentCategory!==null&&!paths.includes(currentCategory))currentCategory=null;
   $('open-bin').disabled=!shelfReady;
   $('open-bin').textContent=count?'回收站（'+count+'）':'回收站';
@@ -3197,10 +3230,11 @@ function drawBook(pos){
   readerTypeset=scanText(readerText,look);
   readerCuts=paginate(readerTypeset,look,currentBook.runs,true,currentBook.pageBreaks,currentBook.pageJoins);
   readingVerseMap=verseMap;
+  readerOutline=collectOutline(readerText,currentBook.outline,look,verseMap,currentBook.pageBreaks);
+  readerMarks=linkedSections(readerText,currentBook.outline,readerOutline);
   fitJoins(readerCuts,false);
   $('verse-preview').hidden=!isEnglish(look)||isVerse(look);
   directoryTargets=new Map();
-  readerOutline=collectOutline(readerText,currentBook.outline,look,verseMap);
   for(const e of readerOutline){
     directoryTargets.set(e.original,directoryTargets.has(e.original)?null:e.row);
   }
