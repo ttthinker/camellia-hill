@@ -992,8 +992,37 @@ function englishPages(text,s,runs){
 function typeStyle(s) {
   return 'writing-mode:'+(isVertical(s)?'vertical-rl':'horizontal-tb')+';direction:ltr;text-orientation:mixed;font:'+s.size+'px/'+s.leading+' '+faces[s.face]+';letter-spacing:'+s.tracking+'em;color:'+(s.paper==='夜間'?'#ece8db':'#29332e')+';background:'+papers[s.paper]+';white-space:pre-wrap;overflow-wrap:anywhere;padding:'+s.top+'px '+s.right+'px '+s.bottom+'px '+s.left+'px;';
 }
+// Retain the source offsets used by the editor, font runs and backups.
+function scanText(text,style,source=text){
+  if(isEnglish(style)||!source.includes('===== Page ')||typeof Intl.Segmenter!=='function')return text;
+  const words=new Intl.Segmenter('zh-Hant',{granularity:'word'});
+  let prev=0;
+  return text.replace(/\n/g,(mark,i)=>{
+    const from=prev;prev=i+1;
+    if(i-from<24||!/[\u3400-\u9fff]/.test(text[i-1])||!/[\u3400-\u9fff]/.test(text[i+1])||text[from]==='#')return mark;
+    const before=text.slice(i-10,i),after=text.slice(i+1,i+11);
+    const word=words.segment(before+after).containing(before.length);
+    return word&&word.index<before.length?'\u2060':mark;
+  });
+}
+// Look inside the last column when no nearby row ended at a natural stop.
+function chineseBreak(text,start,end,words){
+  if(!/[\u3400-\u9fff]/.test(text[end-1])||!/[\u3400-\u9fff\u2060]/.test(text[end]))return end;
+  const floor=Math.max(start+1,end-16);
+  for(let p=end-1;p>=floor;p--){
+    if(/[。！？；，、：,;!?]/.test(text[p-1])&&/[\u3400-\u9fff]/.test(text[p]))return p;
+  }
+  if(!words)return end;
+  const lo=Math.max(start,end-12);
+  const part=text.slice(lo,end+12);
+  const token=words.segment(part).containing(end-lo);
+  if(token&&token.index+lo>start&&token.index+lo<end)return token.index+lo;
+  return end;
+}
+
 // Evaluate only feasible row boundaries. The unused space penalty limits early breaks.
-function prosePages(text,rows,room){
+function prosePages(text,rows,room,zh=false){
+  const words=zh&&typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh-Hant',{granularity:'word'}):null;
   const starts=[0];
   for(let first=0;first<rows.length;){
     let used=0,end=first;
@@ -1021,13 +1050,21 @@ function prosePages(text,rows,room){
       if(value>score){best=j;score=value;}
       used-=left.h;
     }
+    if(zh&&best>first+1&&rows[best-1].para===rows[best].para&&!rows[best-1].title){
+      const last=rows[best-1],at=chineseBreak(text,last.at,rows[best].at,words);
+      if(at<rows[best].at){
+        // Count the carried part against the following page's capacity.
+        last.at=at;best--;
+      }
+    }
     starts.push(rows[best].at);
     first=best;
   }
   return starts;
 }
-function paginate(text,s,runs=[]){
+function paginate(text,s,runs=[],prepared=false){
   if(isEnglish(s))return englishPages(text,screenLayout(s),runs);
+  if(!prepared)text=scanText(text,s);
   const vertical=isVertical(s),w=page.clientWidth-s.left-s.right,h=page.clientHeight-s.top-s.bottom;
   const measure=Math.max(1,Math.floor((vertical?h:w)/(s.size*(1+s.tracking))));
   const room=Math.max(1,(vertical?w:h)/(s.size*s.leading)),rows=[];
@@ -1040,9 +1077,9 @@ function paginate(text,s,runs=[]){
     for(const c of line){
       while(ri<runs.length&&runs[ri][1]<=at)ri++;
       const run=runs[ri],factor=run&&run[0]<=at&&run[3]?run[3]/s.size:step;
-      const units=factor/step*(/[\u0300-\u036f\ufe00-\ufe0f\u200d]/u.test(c)?0:/[ -~]/.test(c) ? .62 : 1);
+      const units=factor/step*(/[\u0300-\u036f\ufe00-\ufe0f\u200d\u2060]/u.test(c)?0:/[ -~]/.test(c) ? .62 : 1);
       const opening=/[（「『【“‘(]/.test(c);
-      if(units&&x+units+(opening?1:0)>limit&&at>lineStart&&text[at-1]!=='\u200d'&&!/[，。！？；、：）」』】]/.test(c)){
+      if(units&&x+units+(opening?1:0)>limit&&at>lineStart&&text[at-1]!=='\u200d'&&text[at-1]!=='\u2060'&&!/[，。！？；、：）」』】]/.test(c)){
         rows.push({at:lineStart,h:lineHeight,para,title,blank});
         lineStart=at;x=0;lineHeight=step;
       }
@@ -1052,7 +1089,7 @@ function paginate(text,s,runs=[]){
     rows.push({at:lineStart,h:lineHeight+(title ? .6 : s.gap/s.leading),para,title,blank});
     if(at<text.length)at++;
   }
-  return prosePages(text,rows,room);
+  return prosePages(text,rows,room,true);
 }
 function locate(starts,pos){
   let lo=0,hi=starts.length;
@@ -1222,7 +1259,7 @@ function stopLayout(){
   layoutWorker?.terminate();layoutWorker=null;
 }
 function layoutSource(){
-  const functions=[paginate,prosePages,screenLayout,englishPages,verseIndex,versePages,eachLine];
+  const functions=[paginate,scanText,chineseBreak,prosePages,screenLayout,englishPages,verseIndex,versePages,eachLine];
   return 'const faces='+JSON.stringify(faces)+',headingLine='+headingLine+',englishMode='+JSON.stringify(englishMode)+',verseMode='+JSON.stringify(verseMode)+
     ',isEnglish='+isEnglish+',isVerse='+isVerse+',isVertical='+isVertical+';let page,verseMap;\n'+
     functions.map(fn=>fn.toString()).join('\n')+
@@ -1319,8 +1356,10 @@ function draftBook(){
 }
 function refreshDraft(){
   clearTimeout(previewTimer);
-  const prefix=firstParagraph<cuts[sheet]?' ':'';
-  paint($('proof'),$('draft'),readStyle(),prefix+buffer,prefix.length,prefix.length+buffer.length,fonts,align,cuts[sheet]-prefix.length,firstParagraph);
+  const style=readStyle(),start=cuts[sheet];
+  const prior=draftText.slice(Math.max(0,start-48),start);
+  const display=scanText(prior+buffer,style,draftText);
+  paint($('proof'),$('draft'),style,display,prior.length,display.length,fonts,align,start-prior.length,firstParagraph);
 }
 function loadSheet(n){
   sheet=Math.min(cuts.length-1,Math.max(0,n));
@@ -2226,11 +2265,11 @@ $('category-form').onsubmit=async event=>{
 };
 
 const page = $('page');
-let readerText='',readerCuts=[0],readerIndex=0;
+let readerText='',readerTypeset='',readerCuts=[0],readerIndex=0;
 const ratio=()=>readerIndex/Math.max(1,readerCuts.length-1);
 function showPage(i){
   readerIndex=Math.max(0,Math.min(readerCuts.length-1,i));
-  paint(page,$('prose'),look,readerText,readerCuts[readerIndex],readerCuts[readerIndex+1]??readerText.length,currentBook.runs,currentBook.align,0,paragraph(readerText,readerCuts[readerIndex]));
+  paint(page,$('prose'),look,readerTypeset,readerCuts[readerIndex],readerCuts[readerIndex+1]??readerText.length,currentBook.runs,currentBook.align,0,paragraph(readerTypeset,readerCuts[readerIndex]));
   $('prev').disabled=!readerIndex;
   $('next').disabled=readerIndex===readerCuts.length-1;
   $('position').textContent=(readerIndex+1)+' / '+readerCuts.length;
@@ -2262,7 +2301,8 @@ function openBook(book,pos) {
 }
 function drawBook(pos){
   $('reader').setAttribute('data-flow',look.flow);
-  readerCuts=paginate(readerText,look,currentBook.runs);
+  readerTypeset=scanText(readerText,look);
+  readerCuts=paginate(readerTypeset,look,currentBook.runs,true);
   readingVerseMap=verseMap;
   $('verse-preview').hidden=!isEnglish(look)||isVerse(look);
   const toc=$('toc'),headings=[];
