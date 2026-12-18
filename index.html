@@ -413,6 +413,9 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 #od-more[data-state=error]{color:#aa354b}
 .night #od-more[data-state=error]{color:#ffb7bb}
 #od-more svg{width:22px;height:22px}
+#cloud-entry{text-align:center;margin:2em auto 3em;color:var(--muted)}
+#cloud-entry button,#migration-note{color:var(--green);min-height:42px}
+#migration-note{margin:0 0 1em}
 #od-msg:empty,#od-user:empty{display:none}
 #od-menu .od-options [hidden]{display:none}
 #od-menu #od-msg{max-height:25vh;overflow:auto}
@@ -430,24 +433,14 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 <body>
 <header><div class="bar"><button id="home" class="brand"><span class="seal" aria-hidden="true"><span class="camellia"></span></span>海榴書房</button><button type="button" id="theme-toggle" aria-label="黑夜模式" aria-pressed="false" title="切換黑夜模式"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20.8 14.2A9 9 0 0 1 9.8 3.1a9 9 0 1 0 11 11.1Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></g></svg><span id="theme-label">黑夜模式</span></button><button id="import" class="primary">＋ 匯入書籍</button></div></header>
 <main id="library">
- <input type="file" id="od-file" accept=".epub,.txt,.md" hidden>
- <dialog id="od-local" aria-labelledby="od-copy-title">
-  <h2 id="od-copy-title">取回本機</h2>
-  <p id="od-destination"></p>
-  <select id="od-pick" aria-label="選擇雲端藏書"></select>
-  <p>將正文、排版與進度存入本機書櫃，保留雲端原書。</p>
-  <div class="dialog-actions"><button class="outline" data-close>取消</button><button id="od-copy" class="primary" disabled>取回本機</button></div>
- </dialog>
- <dialog id="od-choice" aria-labelledby="od-choice-title" aria-describedby="od-choice-note">
-  <h2 id="od-choice-title">確認雲端版本</h2>
-  <p id="od-choice-book"></p>
-  <p id="od-choice-note"></p>
-  <div class="dialog-actions"><button id="od-later" class="outline" autofocus>稍後處理</button><button id="od-replace" class="primary">使用本機版覆寫</button></div>
- </dialog>
+ <input type="file" id="od-file" accept=".json,application/json" hidden>
  <dialog id="od-menu" aria-labelledby="od-menu-title">
   <h2 id="od-menu-title">OneDrive</h2><p id="od-user"></p>
   <p id="od-msg" role="status"></p>
-  <div class="od-options"><button id="od-login" hidden>登入 Microsoft</button><div id="od-tools" hidden><button id="od-resolve" hidden>處理版本衝突</button><button id="od-choose">取回本機</button><button id="od-auto">啟用自動備份</button><button id="od-add">從檔案新增雲端書</button><button id="od-refresh">重新整理</button><button id="od-out">中斷連線</button></div><div id="od-backup"></div></div>
+  <div class="od-options"><button id="od-login" hidden>登入 Microsoft</button>
+   <div id="od-tools" hidden><button id="od-refresh">重新整理書櫃</button><button id="od-migrate">移轉舊書庫</button><button id="od-restore">匯入 JSON 備份</button></div>
+   <button id="od-out" hidden>登出 OneDrive</button>
+  </div>
   <div class="dialog-actions"><button class="outline" data-close>關閉</button></div>
  </dialog>
  <section id="quark-trial" hidden aria-label="夸克網盤試用">
@@ -463,9 +456,11 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
   <div class="intro"><p class="eyebrow" lang="en">Camellia Hill</p><h1>海榴書房</h1><button id="recent" class="outline" hidden></button></div>
   <div class="art" aria-hidden="true"><div class="squall"><i></i><i></i><i></i></div><div class="flakes"><i style="--x:8%;--d:3px;--t:14s;--delay:-0.0s"></i><i style="--x:55%;--d:4px;--t:15s;--delay:-3.7s"></i><i style="--x:3%;--d:5px;--t:16s;--delay:-7.4s"></i><i style="--x:50%;--d:6px;--t:17s;--delay:-11.1s"></i><i style="--x:97%;--d:3px;--t:18s;--delay:-14.8s"></i><i style="--x:45%;--d:4px;--t:19s;--delay:-2.6s"></i><i style="--x:92%;--d:5px;--t:20s;--delay:-6.3s"></i><i style="--x:40%;--d:6px;--t:14s;--delay:-10.0s"></i><i style="--x:87%;--d:3px;--t:15s;--delay:-13.7s"></i><i style="--x:35%;--d:4px;--t:16s;--delay:-1.4s"></i><i style="--x:82%;--d:5px;--t:17s;--delay:-5.1s"></i><i style="--x:30%;--d:6px;--t:18s;--delay:-8.8s"></i><i style="--x:77%;--d:3px;--t:19s;--delay:-12.5s"></i><i style="--x:25%;--d:4px;--t:20s;--delay:-0.2s"></i><i style="--x:72%;--d:5px;--t:14s;--delay:-3.9s"></i><i style="--x:20%;--d:6px;--t:15s;--delay:-7.6s"></i><i style="--x:67%;--d:3px;--t:16s;--delay:-11.4s"></i><i style="--x:15%;--d:4px;--t:17s;--delay:-15.1s"></i></div></div>
  </section>
- <section class="collection" aria-labelledby="heading">
+ <section id="cloud-entry" hidden><p id="cloud-note" role="status">正在連接 OneDrive…</p><button class="outline" id="cloud-login" hidden>登入 OneDrive</button></section>
+ <section id="shelves" class="collection" aria-labelledby="heading">
   <nav id="cabinet-path" aria-label="書櫃路徑" hidden></nav>
   <div class="section-head"><div><button id="back" class="quiet" hidden>返回上層</button><h2 id="heading">藏書櫃</h2></div><div class="tools"><button id="open-bin" class="outline" disabled>回收站</button><button id="rename-category" class="outline" hidden>改名或移動</button><button id="add-category" class="outline">＋ 新增書櫃</button></div></div>
+  <button id="migration-note" hidden class="outline">移轉此瀏覽器的舊藏書</button>
   <div id="cabinets" class="grid"></div>
   <h3 id="book-group" hidden>櫃中藏書</h3>
   <div id="grid" class="grid"></div>
@@ -783,7 +778,9 @@ function save(key, value) {
   catch { $('status').textContent = '瀏覽器儲存空間目前無法使用。'; }
 }
 
+const cloudMode=window.location?.protocol==='https:';
 const db = new Promise((resolve, reject) => {
+  if(cloudMode){resolve(null);return;}
   const request = indexedDB.open('camellia-hill', 1);
   request.onupgradeneeded = () => {
     request.result.createObjectStore('books', {keyPath:'id'});
@@ -793,6 +790,7 @@ const db = new Promise((resolve, reject) => {
   request.onerror = () => reject(request.error);
   request.onblocked = () => reject(new Error('資料庫正被其他分頁使用'));
 }).then(async connection => {
+  if(!connection)return null;
   try {
     await migrateBooks(connection);
   } catch {
@@ -836,7 +834,7 @@ async function migrateBooks(connection) {
     };
   });
 }
-let books = samples.map(b=>({...b}));
+let books = cloudMode?[]:samples.map(b=>({...b}));
 // Flat names remain unchanged. Only children carry a path separator.
 const divider='\u001f';
 const leaf=key=>key.split(divider).at(-1);
@@ -914,9 +912,9 @@ function drawPath(){
   }
   bar.append(leaf(currentCategory));
 }
-let categories = completePaths(setting('jj-categories', defaults));
-let progress = setting('jj-progress', {});
-let latest = setting('jj-latest', '');
+let categories = cloudMode?[]:completePaths(setting('jj-categories', defaults));
+let progress = cloudMode?{}:setting('jj-progress', {});
+let latest = cloudMode?'':setting('jj-latest', '');
 let currentCategory = null;
 let currentBook = null;
 let driveTrial=null;
@@ -924,6 +922,7 @@ let size = setting('jj-size', 23);
 let scrollTimer;
 
 async function storedBooks() {
+  if(cloudMode)return [];
   const connection = await db;
   return new Promise((resolve, reject) => {
     const request = connection.transaction('books').objectStore('books').getAll();
@@ -932,6 +931,7 @@ async function storedBooks() {
   });
 }
 async function storeBooks(additions) {
+  if(cloudMode)throw Error('請重新連接 OneDrive');
   const connection = await db;
   return new Promise((resolve, reject) => {
     const transaction = connection.transaction('books', 'readwrite');
@@ -1658,8 +1658,8 @@ function editInfo(book){
       renderLibrary();
       $('status').textContent='已儲存《'+titleOf(book)+'》的書籍資料。';
       queueBackup();
-    }catch{
-      $('info-error').textContent='未能儲存，請檢查瀏覽器儲存空間後重試。';
+    }catch(e){
+      $('info-error').textContent=cloudMode?e.message:'未能儲存，請檢查瀏覽器儲存空間後重試。';
     }finally{panel.inert=false;$('info-save').disabled=false;}
   };
   panel.showModal();
@@ -2536,7 +2536,7 @@ function epub(b){
   return pack([['mimetype','application/epub+zip'],['META-INF/container.xml','<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],['book.opf',opf],['book.xhtml',html],['nav.xhtml','<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>'+tocName+'</title></head><body><nav epub:type="toc"><h1>'+tocName+'</h1><ol>'+nav+'</ol></nav></body></html>']]);
 }
 function bookArchive(b){
-  return {format:'camellia-hill-v2',date:new Date().toISOString(),books:[b],categories:completePaths([b.category]),progress:{[b.id]:progress[b.id]||0},latest:b.id,size:b.layout.size};
+  return {format:'camellia-hill-v2',date:new Date().toISOString(),books:[b],categories:completePaths([b.category]),progress:{[b.id]:cloudMode&&driveTrial?.owns(currentBook)?driveTrial.ratio():progress[b.id]||0},latest:b.id,size:b.layout.size};
 }
 for(const kind of ['EPUB','列印 PDF','JSON','HTML','TXT']){
   const button=document.createElement('button');
@@ -2584,6 +2584,7 @@ async function snapshot() {
   return new Blob([JSON.stringify({format:'camellia-hill-v2', defaultLayout, fullShelf:true, removedSamples, date:new Date().toISOString(), books:records, categories, progress, latest, size})], {type:'application/json'});
 }
 function queueBackup(delay = 900) {
+  if(cloudMode)return;
   if(!driveTrial?.owns(currentBook))driveTrial?.schedule(delay);
   if (!backupFolder || !readyForBackup) return;
   clearTimeout(backupTimer);
@@ -2857,13 +2858,14 @@ async function changeShelf(job){
     $('status').textContent=message;
     if($('bin').open){drawBin();$('bin-status').textContent=message;}
     queueBackup();
-  }catch{
-    const msg='無法完成操作，請檢查本機儲存空間並重新整理。';
+  }catch(e){
+    const msg=cloudMode?e.message:'無法完成操作，請檢查本機儲存空間並重新整理。';
     $(panel===$('bin')?'bin-status':'manage-note').textContent=msg;
   }finally{panel.inert=false;changingShelf=false;}
 }
 async function updateBook(book,fields){
   const next={...book,...fields};
+  if(cloudMode)return driveTrial.update(book,fields);
   await storeBooks([next]);
   Object.assign(book,next);
 }
@@ -2906,10 +2908,11 @@ function manageCategory(name){
   const remove=actionButton('刪除書櫃',()=>changeShelf(async()=>{
     const destination=target.value;
     const edits=members.map(b=>({...b,category:destination}));
-    if(edits.length)await storeBooks(edits);
+    if(cloudMode)await driveTrial.reorganize(edits,other);
+    else if(edits.length)await storeBooks(edits);
     for(const book of members)book.category=destination;
     categories=other;
-    save('jj-categories',categories);
+    if(!cloudMode)save('jj-categories',categories);
     return '已刪除「'+leaf(name)+'」書櫃。'+(members.length?'書籍已移至「'+fullName(destination)+'」。':'');
   }),true);
   manage(leaf(name),members.length?'刪除書櫃後，以下書櫃將接收其中的 '+members.length+' 本書（含回收站與試讀），不會刪除書籍。':'確定刪除此空書櫃？',members.length?[target,rename,remove]:[rename,remove]);
@@ -2918,6 +2921,10 @@ async function purgeBooks(items){
   const victims=items.filter(b=>b.deletedAt);
   if(!victims.length)return;
   const label=victims.length===1?'《'+victims[0].title+'》':victims.length+' 本書';
+  if(cloudMode){
+    if(!confirm('從 OneDrive 刪除 '+label+' 和閱讀進度？刪除後無法從書房還原。'))return;
+    return changeShelf(async()=>{await driveTrial.purge(victims);return '已從雲端書庫刪除。';});
+  }
   if(!confirm('永久刪除本機的'+label+'及其修改稿、排版和進度？此操作無法撤銷。舊備份仍可能保留副本。'))return;
   await changeShelf(async()=>{
     const connection=await db;
@@ -2964,7 +2971,7 @@ $('open-bin').onclick=()=>{drawBin();$('bin-status').textContent='';$('bin').sho
 $('empty-bin').onclick=()=>purgeBooks(books);
 function refreshQuarkTrial(active){
   const panel=$('quark-trial'), select=$('quark-book');
-  const enabled=window.location?.hash==='#quark-trial';
+  const enabled=!cloudMode&&window.location?.hash==='#quark-trial';
   panel.hidden=!enabled;
   if(!enabled)return;
   const previous=select.value;
@@ -2998,10 +3005,21 @@ function refreshQuarkTrial(active){
 }
 if(window.addEventListener)window.addEventListener('hashchange',()=>refreshQuarkTrial(books.filter(b=>!b.deletedAt)));
 function renderLibrary() {
+  if(cloudMode){
+    $('backup-open').hidden=true;
+    $('cloud-entry').hidden=shelfReady;
+    $('shelves').hidden=!shelfReady;
+    $('import').hidden=!shelfReady||!!currentBook;
+    if(!shelfReady){
+      $('recent').hidden=true;$('recent').textContent='';$('recent').onclick=null;
+      for(const id of ['grid','cabinets','cabinet-path','bin-list','manage-actions'])$(id).replaceChildren();
+      return;
+    }
+  }
   const local=books.filter(b=>!b.deletedAt);
   refreshQuarkTrial(local);
   const count=books.length-local.length;
-  const active=driveTrial?.shelf(local)??local;
+  const active=local;
   const paths=completePaths([...categories,...active.map(b=>b.category)]);
   if(currentCategory!==null&&!paths.includes(currentCategory))currentCategory=null;
   $('open-bin').disabled=!shelfReady;
@@ -3017,7 +3035,7 @@ function renderLibrary() {
   $('recent').hidden = !recentBook;
   if (recentBook) {
     $('recent').textContent = '繼續閱讀 · ' + byline(recentBook);
-    $('recent').onclick = () => {currentCategory=recentBook.category;openBook(recentBook);};
+    $('recent').onclick = () => {currentCategory=recentBook.category;if(cloudMode)driveTrial.open(recentBook.id);else openBook(recentBook);};
   }
   const grid = $('grid');
   const sub=paths.filter(c=>parentOf(c)===currentCategory);
@@ -3029,7 +3047,7 @@ function renderLibrary() {
     const subtitle=isSample(book)?[book.author,'試讀'].filter(Boolean).join(' · '):(book.author||(cloud?'雲端藏書':'本地藏書'));
     const card=tile(titleOf(book),subtitle,colors[(paths.indexOf(currentCategory)+i)%colors.length],
       ()=>cloud?driveTrial.open(book.id):openBook(book,book.front?-1:undefined));
-    return managedTile(card,byline(book),()=>cloud?driveTrial.retrieve(book.id):manageBook(book));
+    return managedTile(card,byline(book),()=>manageBook(book));
   });
   $('book-group').hidden=!sub.length||!cards.length;
   grid.hidden=!cards.length&&!!sub.length;
@@ -3254,15 +3272,15 @@ $('import-form').onsubmit = async event => {
       $('import-status').textContent = '未能匯入：' + rejected.join('、');
       return;
     }
-    await storeBooks(additions);
-    books.push(...additions);
-    if(!categories.includes(destination)){categories=completePaths([...categories,destination]);save('jj-categories',categories);}
+    if(cloudMode)await driveTrial.importBooks(additions);
+    else{await storeBooks(additions);books.push(...additions);}
+    if(!cloudMode&&!categories.includes(destination)){categories=completePaths([...categories,destination]);save('jj-categories',categories);}
     $('import-dialog').close();
     showCategory(destination);
     queueBackup();
-    $('status').textContent = '已匯入 ' + additions.length + ' 本。' + (rejected.length ? ' 無法讀取：' + rejected.join('、') : '');
-  } catch {
-    $('import-status').textContent = '無法儲存書籍，請檢查瀏覽器的儲存設定或可用空間。';
+    $('status').textContent = (cloudMode?'已上傳至 OneDrive 並核對 ':'已匯入 ') + additions.length + ' 本。' + (rejected.length ? ' 無法讀取：' + rejected.join('、') : '');
+  } catch (e) {
+    $('import-status').textContent = cloudMode?e.message:'無法儲存書籍，請檢查瀏覽器的儲存設定或可用空間。';
   } finally { submit.disabled = false; }
 };
 
@@ -3316,6 +3334,8 @@ $('category-form').onsubmit=async event=>{
   changingShelf=true;
   dialog.inert=true;
   try{
+    if(cloudMode)await driveTrial.reorganize(members.map(b=>({...b,category:renameKey(b.category)})),next);
+    else{
     const key='jj-categories';
     localStorage.setItem(key,JSON.stringify(next));
     try{
@@ -3323,6 +3343,7 @@ $('category-form').onsubmit=async event=>{
     }catch(err){
       localStorage.setItem(key,JSON.stringify(categories));
       throw err;
+    }
     }
     for(const book of members)book.category=renameKey(book.category);
     categories=next;
@@ -3333,8 +3354,8 @@ $('category-form').onsubmit=async event=>{
       $('status').textContent='已儲存書櫃「'+fullName(name)+'」。';
     }else showCategory(name);
     queueBackup();
-  }catch{
-    $('category-status').textContent='無法儲存書櫃，請檢查瀏覽器的儲存空間後再試。';
+  }catch(e){
+    $('category-status').textContent=cloudMode?e.message:'無法儲存書櫃，請檢查瀏覽器的儲存空間後再試。';
   }finally{dialog.inert=false;changingShelf=false;}
 };
 
@@ -3360,6 +3381,7 @@ function showPage(i,anchor){
 function remember() {
   if (!currentBook || showingFront || page.hidden || $('reader').hidden) return;
   if(driveTrial?.owns(currentBook)){driveTrial.position(ratio());return;}
+  if(cloudMode)return;
   progress[currentBook.id] = ratio();
   save('jj-progress', progress);
   queueBackup(30000);
@@ -3381,7 +3403,7 @@ function openBook(book,pos) {
 }
 function displayBook(book,pos) {
   currentBook = book;
-  if(!driveTrial?.owns(book)){latest = book.id;save('jj-latest', latest);}
+  if(!cloudMode&&!driveTrial?.owns(book)){latest = book.id;save('jj-latest', latest);}
   $('library').hidden = true;
   $('footer').hidden = true;
   $('import').hidden = true;
@@ -3630,9 +3652,11 @@ async function prefaceEdition(records,saveVerified=false){
 const saveForeword=window.location?.search==='?edition=foreword4';
 const editionRequested=saveForeword||/(?:^|[?&])edition=foreword[23](?:&|$)/.test(window.location?.search||'');
 storedBooks().then(stored => {
+  if(cloudMode)return {};
   if(!editionRequested)return {stored,edition:null};
   return prefaceEdition(stored,saveForeword).catch(()=>null).then(edition=>({stored,edition}));
 }).then(({stored,edition})=>{
+  if(cloudMode)return;
   shelfReady=true;
   driveTrial?.schedule();
   for(const record of stored){
@@ -3658,9 +3682,9 @@ storedBooks().then(stored => {
   }
 }).catch(() => { $('status').textContent = '此瀏覽器目前無法存取本地書庫，仍可開啟試讀。'; });
 
-if(window.location?.protocol==='https:'&&window.location.hash!=='#quark-trial'){
+if(cloudMode){
   $('od-more').hidden=false;
-  $('od-backup').append($('backup-open'));
+
   $('od-more').onclick=()=>$('od-menu').showModal();
   $('od-menu').addEventListener('click',e=>{
     if(e.target.closest('button')&&!e.target.closest('[data-close]'))$('od-menu').close();
@@ -3669,10 +3693,10 @@ if(window.location?.protocol==='https:'&&window.location.hash!=='#quark-trial'){
   function driveScript(src,ready){
     const script=document.createElement('script');
     script.src=src;script.onload=ready;
-    script.onerror=()=>{$('od-state').textContent='連接失敗';$('od-msg').textContent='載入失敗，請重新整理。';};
+    script.onerror=()=>{$('cloud-note').textContent='OneDrive 載入失敗，請重新整理。';$('od-state').textContent='連接失敗';$('od-msg').textContent='載入失敗，請重新整理。';};
     document.head.append(script);
   }
-  driveScript('msal-4.30.0.min.js',()=>driveScript('drive-trial.js?v=47b0f393e4',()=>{}));
+  driveScript('msal-4.30.0.min.js',()=>driveScript('cloud-library.js?v=cf0fa798b0',()=>{}));
 }
 </script>
 </body></html>
