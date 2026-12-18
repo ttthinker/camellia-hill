@@ -1021,26 +1021,18 @@ function chineseBreak(text,start,end,words){
 }
 
 // Evaluate only feasible row boundaries. The unused space penalty limits early breaks.
-function prosePages(text,rows,room,zh=false){
-  const words=zh&&typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh-Hant',{granularity:'word'}):null;
-  const starts=[0];
-  for(let first=0;first<rows.length;){
-    let used=0,end=first;
-    while(end<rows.length&&(end===first||used+rows[end].h<=room+.001)){
-      used+=rows[end++].h;
-    }
-    if(end===rows.length)break;
+function chooseBreak(text,rows,room,first,end,used){
     let best=end,score=-Infinity;
     for(let j=end;j>first;j--){
       const left=rows[j-1],right=rows[j],at=right.at;
       const spare=(room-used)/room;
-      if(j!==end&&(spare>.32||end-j>4))break;
+      if(j!==end&&(end-j>1||spare>.24||left.blank))break;
       const tail=text.slice(Math.max(left.at,at-24),at).trimEnd().replace(/[”’"'」』）)】]+$/u,'');
       const stop=/[。！？.!?…]$/u.test(tail)&&!/(?:\b(?:Mr|Dr|Mrs|Ms|Prof|St)|\b[A-Z])\.$/.test(tail);
       const split=left.para===right.para;
       let value=(!split?95:stop?85:/[;；:：]$/.test(tail)?65:/[,，、]$/.test(tail)?40:20);
       value-=Math.max(0,spare)*310+(end-j)*4;
-      if(left.title||right.blank)value-=160;
+      if(left.title)value-=160;
       if(split){
         if(j-first===1||rows[j-2].para!==left.para)value-=115;
         if(rows[j+1]?.para!==right.para)value-=115;
@@ -1050,15 +1042,18 @@ function prosePages(text,rows,room,zh=false){
       if(value>score){best=j;score=value;}
       used-=left.h;
     }
-    if(zh&&best>first+1&&rows[best-1].para===rows[best].para&&!rows[best-1].title){
-      const last=rows[best-1],at=chineseBreak(text,last.at,rows[best].at,words);
-      if(at<rows[best].at){
-        // Count the carried part against the following page's capacity.
-        last.at=at;best--;
-      }
+    return best;
+}
+function prosePages(text,rows,room){
+  const starts=[0];
+  for(let first=0;first<rows.length;){
+    let used=0,end=first;
+    while(end<rows.length&&(end===first||used+rows[end].h<=room+.001)){
+      used+=rows[end++].h;
     }
-    starts.push(rows[best].at);
-    first=best;
+    if(end===rows.length)break;
+    first=chooseBreak(text,rows,room,first,end,used);
+    starts.push(rows[first].at);
   }
   return starts;
 }
@@ -1067,29 +1062,60 @@ function paginate(text,s,runs=[],prepared=false){
   if(!prepared)text=scanText(text,s);
   const vertical=isVertical(s),w=page.clientWidth-s.left-s.right,h=page.clientHeight-s.top-s.bottom;
   const measure=Math.max(1,Math.floor((vertical?h:w)/(s.size*(1+s.tracking))));
-  const room=Math.max(1,(vertical?w:h)/(s.size*s.leading)),rows=[];
-  let at=0,ri=0;
-  for(const line of text.split('\n')){
-    if(at>=text.length)break;
-    const para=at,title=headingLine.test(line.trim()),blank=!line.trim();
-    const step=title?1.25:1,limit=Math.max(1,Math.floor(measure/step));
-    let x=title?2:s.indent,lineHeight=step,lineStart=at;
-    for(const c of line){
-      while(ri<runs.length&&runs[ri][1]<=at)ri++;
-      const run=runs[ri],factor=run&&run[0]<=at&&run[3]?run[3]/s.size:step;
-      const units=factor/step*(/[\u0300-\u036f\ufe00-\ufe0f\u200d\u2060]/u.test(c)?0:/[ -~]/.test(c) ? .62 : 1);
-      const opening=/[（「『【“‘(]/.test(c);
-      if(units&&x+units+(opening?1:0)>limit&&at>lineStart&&text[at-1]!=='\u200d'&&text[at-1]!=='\u2060'&&!/[，。！？；、：）」』】]/.test(c)){
-        rows.push({at:lineStart,h:lineHeight,para,title,blank});
-        lineStart=at;x=0;lineHeight=step;
-      }
-      lineHeight=Math.max(lineHeight,factor);
-      x+=units;at+=c.length;
+  const room=Math.max(1,(vertical?w:h)/(s.size*s.leading));
+  const words=typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh-Hant',{granularity:'word'}):null;
+  const starts=[0];
+  let ri=0;
+  // Measure from each actual page start. A partial line can share its remaining
+  // space with the following text, even after moving a word to the next page.
+  while(starts.at(-1)<text.length){
+    const start=starts.at(-1),rows=[];
+    let at=start,used=0,end=0;
+    while(ri>0&&runs[ri-1][1]>start)ri--;
+    while(at<text.length&&(!end||rows.length<end+2)){
+      const para=at,continued=at>0&&text[at-1]!=='\n';
+      const title=!continued&&/^#{1,3}\s/.test(text.slice(at,at+4));
+      const step=title?1.25:1,limit=Math.max(1,Math.floor(measure/step));
+      let x=continued?0:title?2:s.indent;
+      do{
+        const row=at;
+        let height=step;
+        while(at<text.length&&text[at]!=='\n'){
+          const c=String.fromCodePoint(text.codePointAt(at));
+          while(ri<runs.length&&runs[ri][1]<=at)ri++;
+          const run=runs[ri],factor=run&&run[0]<=at&&run[3]?run[3]/s.size:step;
+          const units=factor/step*(/[\u0300-\u036f\ufe00-\ufe0f\u200d\u2060]/u.test(c)?0:/[ -~]/.test(c) ? .62 : 1);
+          const opening=/[（「『【“‘(]/.test(c);
+          if(units&&x+units+(opening?1:0)>limit&&at>row&&text[at-1]!=='\u200d'&&text[at-1]!=='\u2060'&&!/[，。！？；、：）」』】]/.test(c))break;
+          height=Math.max(height,factor);
+          x+=units;at+=c.length;
+        }
+        const done=at===text.length||text[at]==='\n',blank=at===row;
+        if(done){
+          height+=title ? .6 : s.gap/s.leading;
+          if(at<text.length)at++;
+        }
+        // Paragraph separators at the top of a page take no visible space.
+        if(!used&&blank&&!end)break;
+        if(!end&&rows.length&&used+height>room+.001)end=rows.length;
+        if(!end)used+=height;
+        rows.push({at:row,h:height,para,title,blank});
+        x=0;
+        if(done||(end&&rows.length>=end+2))break;
+      }while(at<text.length);
     }
-    rows.push({at:lineStart,h:lineHeight+(title ? .6 : s.gap/s.leading),para,title,blank});
-    if(at<text.length)at++;
+    if(!end)break;
+    let best=chooseBreak(text,rows,room,0,end,used);
+    if(best<end&&(rows[best-1].blank||rows[best].blank||rows[end-1].blank))best=end;
+    let cut=rows[best].at;
+    if(best===end&&rows[best-1].para===rows[best].para&&!rows[best-1].title){
+      cut=chineseBreak(text,rows[best-1].at,cut,words);
+    }
+    while(text[cut]==='\n')cut++;
+    if(cut>=text.length)break;
+    starts.push(cut);
   }
-  return prosePages(text,rows,room,true);
+  return starts;
 }
 function locate(starts,pos){
   let lo=0,hi=starts.length;
@@ -1131,6 +1157,10 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
   box.style.background=papers[s.paper];
   body.style.cssText=typeStyle(s)+'position:absolute;left:0;top:0;transform-origin:0 0;'+(v?'height:'+h+'px;width:max-content;min-width:'+w+'px':'width:'+w+'px;height:max-content;min-height:'+h+'px');
   const frag=document.createDocumentFragment();
+  if(!isEnglish(s)){
+    while(start<end&&text[start]==='\n')start++;
+    while(end>start&&text[end-1]==='\n')end--;
+  }
   eachLine(text,start,end,(tag,line,pos,continued,row)=>{
     const map=box===page?readingVerseMap:verseMap;
     const verse=isVerse(s),title=tag==='h2'||(verse&&map.titles.has(base+row));
@@ -1259,7 +1289,7 @@ function stopLayout(){
   layoutWorker?.terminate();layoutWorker=null;
 }
 function layoutSource(){
-  const functions=[paginate,scanText,chineseBreak,prosePages,screenLayout,englishPages,verseIndex,versePages,eachLine];
+  const functions=[paginate,chooseBreak,scanText,chineseBreak,prosePages,screenLayout,englishPages,verseIndex,versePages,eachLine];
   return 'const faces='+JSON.stringify(faces)+',headingLine='+headingLine+',englishMode='+JSON.stringify(englishMode)+',verseMode='+JSON.stringify(verseMode)+
     ',isEnglish='+isEnglish+',isVerse='+isVerse+',isVertical='+isVertical+';let page,verseMap;\n'+
     functions.map(fn=>fn.toString()).join('\n')+
