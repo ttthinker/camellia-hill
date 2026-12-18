@@ -2422,7 +2422,11 @@ $('commit').onclick=async()=>{
   try{
     const book=draftBook(),makeDefault=$('as-default').checked;
     if(driveTrial?.owns(currentBook))await driveTrial.commit(book);
-    else await storeBooks([book]);
+    else {
+      await storeBooks([book]);
+      const source=books.find(b=>b.id===book.id);
+      if(source&&source!==currentBook)Object.assign(source,book);
+    }
     Object.assign(currentBook,book);
     if(makeDefault){defaultLayout=book.layout;save('hill-layout',defaultLayout);}
     const front=editingFront&&book.front&&sheet===0;
@@ -3003,6 +3007,7 @@ function renderLibrary() {
   }
 }
 function showCategory(category) {
+  bookOpening++;
   if (currentBook) { remember(); if(driveTrial?.owns(currentBook))driveTrial.leave();else queueBackup(); }
   clearTimeout(scrollTimer);
   currentBook = null;
@@ -3319,7 +3324,22 @@ function remember() {
   save('jj-progress', progress);
   queueBackup(30000);
 }
+// Apply the verified correction at the shared reader entry point. Editing
+// starts from that same view. Opening a book never saves the manuscript.
+let bookOpening=0;
 function openBook(book,pos) {
+  const token=++bookOpening;
+  if(isFrontMatterCandidate(book)){
+    return prefaceEdition([book]).then(view=>{
+      if(token!==bookOpening)return;
+      // OneDrive tracks its in-memory download by object identity.
+      if(view&&driveTrial?.owns(book))view=Object.assign(book,view);
+      displayBook(view||book,pos);
+    },()=>{if(token===bookOpening)displayBook(book,pos);});
+  }
+  displayBook(book,pos);
+}
+function displayBook(book,pos) {
   currentBook = book;
   if(!driveTrial?.owns(book)){latest = book.id;save('jj-latest', latest);}
   $('library').hidden = true;
@@ -3478,21 +3498,31 @@ async function applyDirectoryRevision(records){
   }
   return null;
 }
-// An explicit, local-only edition link. The proof patch uses offsets in a
-// verified OCR extract. Never write to the source record or a remote file.
+function isFrontMatterCandidate(b){
+  return !b.deletedAt&&b.directoryRevision!==3&&typeof b.edited==='string'&&
+    /政治到哲[學学]/.test((b.title||'')+b.edited.slice(0,200)+(b.content||'').slice(0,200));
+}
 async function prefaceEdition(records){
   const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),v=>v.toString(16).padStart(2,'0')).join('');
   const normalize=text=>text.replace(/===== Page \d+ \/ 247 =====|\s/g,'');
-  const find=(s,pattern)=>s.search(pattern);
-  const candidates=records.filter(r=>!r.deletedAt&&r.edited&&r.edited.length>200000);
-  for(const original of candidates){
+  for(const original of records.filter(isFrontMatterCandidate)){
     let b=original;
     if(b.edited.length===269437&&!b.pageBreaks?.length)b=await applyDirectoryRevision([b])||b;
     const s=b.edited;
-    const general=find(s,/^#{1,3}[　 \t]*總序\s*$/m);
-    const toc=find(s,/^#{1,3}[　 \t]*目錄\s*$/m);
-    const pre=find(s,/^#{1,3}[　 \t]*前言\s*$/m);
-    const chapter=find(s,/^#{1,3}[　 \t]*第[一1]章.*$/m);
+    // Headings may be stored as markdown, plain lines or editor marks.
+    const heading=(pattern,from=0)=>{
+      const re=/^[ \t　]*(?:#{1,3}[ \t　]*)?([^\n\r]+)$/gm;
+      re.lastIndex=from;
+      for(let m;(m=re.exec(s))&&m.index<30000;){
+        if(m[1].includes('\t')||b.outline?.[m.index]?.target!=null)continue;
+        if(pattern.test(m[1].replace(/\s/g,'')))return m.index;
+      }
+      return -1;
+    };
+    const general=heading(/^[總总]序$/),toc=heading(/^目[錄录]$/);
+    const pre=heading(/^前言$/);
+    let chapter=heading(/^第[一1１]章/,pre+1);
+    if(chapter<0)chapter=heading(/^(?:一、|1[.．]1)/,pre+1);
     if(!(general>=0&&toc>general&&pre>toc&&chapter>pre))continue;
     const part=s.slice(pre,chapter),body=normalize(part.slice(part.indexOf('\n')+1));
     let proof;
@@ -3501,17 +3531,15 @@ async function prefaceEdition(records){
       let src=body;
       if(await hash(src)!=='b07d7749bd3e39da17c816b1aaa14280d87eabc0939326a0b075ba29a7a3a5ad'){
         if(!b.content)continue;
-        src=normalize(traditional(b.content).slice(2369,6182));
+        const raw=traditional(b.content.replace(/\r\n?/g,'\n'));
+        const scan=raw.match(/===== Page 7 \/ 247 =====([\s\S]*?)===== Page 12 \/ 247 =====/);
+        src=normalize(scan?scan[1]:raw.slice(2369,6182));
         if(await hash(src)!=='b07d7749bd3e39da17c816b1aaa14280d87eabc0939326a0b075ba29a7a3a5ad')continue;
       }
       const patch=[[0,27],[250,251],[28,30],[250,251],[31,48],[250,251],31418,[50,64],37970,[65,91],[250,251],[92,118],[60,61],[428,429],[1553,1554],[63,64],10,[118,126],12300,[127,131],12301,[132,141],[250,251],[142,181],[250,251],[182,193],38646,[194,202],[250,251],[203,205],25496,[206,212],26366,[213,229],[250,251],[230,251],[74,75],[357,358],[4,5],[656,657],65295,22905,[3,4],[4,5],[313,314],[0,1],[10,11],[869,870],[257,267],[1097,1098],[268,293],[250,251],[294,307],[22,23],[25,26],[189,190],[10,11],[23,24],[24,25],[75,76],[250,251],[607,608],[94,95],[319,320],33853,[308,317],[250,251],[318,347],[250,251],[348,374],[250,251],[375,401],[250,251],[402,415],[1097,1098],[415,422],35079,[423,430],[250,251],[431,450],10,[450,455],[250,251],[11,12],[456,480],[250,251],[481,486],20296,[487,519],[250,251],[520,540],[250,251],[11,12],[541,545],[16,17],[546,556],[250,251],[557,562],[250,251],[563,569],[592,617],[250,251],[618,622],[729,730],[623,632],[250,251],[633,640],[733,734],[565,566],[10,11],[663,664],[678,679],[686,687],[687,688],[630,631],[631,632],[869,870],[3468,3469],[250,251],[694,695],[650,653],[250,251],[654,660],[218,219],[661,668],[250,251],[669,679],[250,251],[680,708],65311,[709,716],65311,[717,735],65311,[736,749],24656,[750,757],[250,251],[758,776],[250,251],[777,783],[250,251],[784,810],10,[810,836],[250,251],[837,839],[1437,1438],[839,851],[250,251],[852,863],[250,251],[864,886],[250,251],[887,889],[7,8],[890,895],20296,[896,918],20887,39192,[920,922],[250,251],[923,935],65288,[936,947],65289,[948,957],[1478,1479],[958,970],65306,[971,991],65307,[992,1013],[250,251],[1014,1027],[250,251],[1028,1031],25324,[1032,1044],35069,[1045,1046],65307,[1047,1079],[250,251],[1080,1105],[1478,1479],[1106,1120],[250,251],[1121,1139],[250,251],[1140,1151],[250,251],[1152,1174],[250,251],[1175,1187],30450,[1188,1200],[250,251],[1201,1212],20296,[1213,1227],[1097,1098],[1228,1237],[1097,1098],[1238,1281],[4,5],[1282,1310],[63,64],10,[1310,1318],[250,251],[1319,1333],[19,20],[1334,1348],[1478,1479],[1349,1368],[413,414],[414,415],[10,11],[404,405],[241,242],[406,407],[81,82],[250,251],[230,231],[183,184],[1,2],[10,11],[59,60],[60,61],[56,57],[492,493],[15,16],[36,37],[171,172],[67,68],[44,45],[170,171],[1356,1357],[1357,1358],[321,322],[145,146],[18,19],[10,11],[21,22],[1376,1377],12300,[1368,1372],12301,[1374,1433],[250,251],[1434,1457],[316,317],[1458,1462],[250,251],[1463,1468],[1478,1479],[1469,1485],[250,251],[1486,1505],[250,251],[1506,1524],35069,[1525,1526],[250,251],[1527,1554],[250,251],[1555,1563],12300,[1564,1568],12301,[1569,1580],12300,[1581,1585],12301,[1586,1592],35069,[1593,1612],12300,[1613,1617],12301,[1618,1643],[250,251],[1644,1664],[250,251],[1665,1685],[250,251],[1686,1717],[1718,1723],24396,[1724,1725],[250,251],[1726,1754],65306,[1755,1778],[250,251],[1779,1792],[250,251],[1793,1814],[250,251],[1815,1844],65288,[1845,1866],65289,[1867,1892],27785,[1893,1904],[250,251],[1905,1906],[1907,1918],[1478,1479],[1919,1932],[250,251],[1933,1964],[250,251],[1965,1967],[250,251],[1968,1982],[250,251],[1983,1988],[250,251],[1989,1991],[7,8],[1992,2021],[250,251],[2022,2035],[250,251],[2036,2050],8212,8212,[2052,2056],35041,[250,251],[2058,2089],10,[2089,2096],[16,17],[2097,2103],20296,[2104,2130],65306,[2131,2181],[250,251],[2182,2214],10,[2214,2242],[46,47],[47,48],[250,251],31418,[50,51],[5,6],[6,7],[7,8],[8,9],[9,10],[56,57],[57,58],[10,11],[59,60],[60,61],[61,62],[62,63],[63,64],[31,32],[32,33],[324,325],[359,360],[36,37],[213,214],12300,31418,[50,51],12301,[37,38],[69,70],[2298,2299],[250,251],[2300,2405],65288,[2406,2423],12300,[2425,2427],[16,17],[2428,2429],12301,[2430,2455],[250,251],[2456,2464],[49,50],[2465,2472],65289,[250,251],[2474,2493],[250,251],[2494,2507],[11,12],[2508,2512],[16,17],[2513,2536],[250,251],[2537,2543],[250,251],[2544,2583],[250,251],[2584,2619],[1097,1098],[2620,2657],[250,251],[2658,2685],12300,[2686,2689],12301,[2690,2697],[250,251],[2698,2710],[250,251],[2711,2734],65288,[2735,2740],12300,[2741,2743],8212,[2744,2746],12301,[2747,2750],12300,[2751,2753],8212,[2754,2756],12301,[2757,2759],65289,[2760,2775],[250,251],[2776,2780],[250,251],[2781,2797],8212,[2798,2829],65307,[2830,2836],[250,251],[2837,2864],65307,[2865,2869],[250,251],[2870,2876],[2877,2913],65307,[2914,2930],[250,251],[2931,2976],[250,251],[2977,2983],[250,251],[2984,2996],[19,20],[2996,3039],[250,251],[3040,3062],[250,251],[3063,3072],26088,[3073,3084],[1768,1769],[3085,3124],[250,251],[3125,3135],10,[3136,3148],[3166,3167],[3149,3183],[250,251],[3184,3189],8212,8212,[3191,3218],8212,8212,[3218,3221],[11,12],[3222,3251],[250,251],[3252,3255],[712,713],[4,5],[1102,1103],[1103,1104],[76,77],[1103,1104],[1674,1675],[10,11],[94,95],[28,29],[17,18],[492,493],[10,11],[268,269],[269,270],[225,226],21051,[240,241],25581,31034,[667,668],[282,283],[416,417],[1356,1357],[1357,1358],[0,1],[75,76],[76,77],[145,146],[3281,3285],35079,[3286,3298],[250,251],[3299,3312],[17,18],[3313,3323],[250,251],[3324,3362],[250,251],[11,12],[3363,3380],[250,251],[3381,3389],[250,251],[3390,3400],[3401,3405],[1097,1098],[3406,3438],[250,251],[3439,3458],[250,251],[3459,3462],12300,[3463,3466],12301,[3467,3469],[250,251],[3470,3482]];
       proof='## 前言\n'+patch.map(x=>typeof x==='number'?String.fromCodePoint(x):src.slice(x[0],x[1])).join('')+'\n\n';
       if(await hash(proof)!=='9a4752c5687ccb4be45358a4271fe4b56b43ff5517648d11f2ae20d57ad892fb')continue;
     }
-    const key=await hash('front-matter-v2/'+original.id);
-    const id=key.slice(0,8)+'-'+key.slice(8,12)+'-5'+key.slice(13,16)+'-a'+key.slice(17,20)+'-'+key.slice(20,32);
-    const existing=records.find(r=>r.id===id);
-    if(existing)return existing.deletedAt?null:existing;
     const edited=s.slice(0,toc)+proof+s.slice(toc,pre)+s.slice(chapter);
     const nextChapter=chapter+proof.length-(chapter-pre);
     const move=p=>p<toc?p:p<pre?p+proof.length:p<chapter?toc:p+nextChapter-chapter;
@@ -3532,23 +3560,11 @@ async function prefaceEdition(records){
     const pageJoins=[];
     for(const [l,r,m] of b.pageJoins||[])for(const [a,z,d] of ranges)
       if(l>=a&&r<=z)pageJoins.push([l+d,r+d,m?m+d:0]);
-    const copy={...b,id,title:titleOf(b).replace(/〔(前言校訂版|豎排目錄版)〕$/,'')+'〔前言校訂版〕',edited,align,outline,pageBreaks,pageJoins,runs,directoryRevision:2};
-    readArchive({format:'camellia-hill-v2',date:new Date().toISOString(),categories:[copy.category],books:[copy],progress:{}});
-    const conn=await db;
-    await new Promise((resolve,reject)=>{
-      const tx=conn.transaction('books','readwrite'),store=tx.objectStore('books');
-      tx.onabort=()=>reject(tx.error);tx.oncomplete=resolve;
-      const req=store.get(original.id);
-      req.onsuccess=()=>{
-        if(JSON.stringify(req.result)!==JSON.stringify(original)){tx.abort();return;}
-        store.add(copy);
-      };
-    });
-    records.push(copy);return copy;
+    return {...b,edited,align,outline,pageBreaks,pageJoins,runs,directoryRevision:3};
   }
   return null;
 }
-const editionRequested=window.location?.search==='?edition=foreword2';
+const editionRequested=/(?:^|[?&])edition=foreword[23](?:&|$)/.test(window.location?.search||'');
 storedBooks().then(stored => {
   if(!editionRequested)return {stored,edition:null};
   return prefaceEdition(stored).catch(()=>null).then(edition=>({stored,edition}));
@@ -3571,7 +3587,9 @@ storedBooks().then(stored => {
     openBook(edition,edition.edited.indexOf('## 前言'));
     history.replaceState(null,'',location.pathname);
   }else if(editionRequested){
-    $('status').textContent='未找到相符的本機版本或無法建立副本，原書未變動。請在存有原書的瀏覽器中開啟。';
+    const ready=stored.find(b=>!b.deletedAt&&b.edited?.includes('## 前言')&&b.edited.indexOf('## 前言')<b.edited.indexOf('## 目錄')&&/政治到哲[學学]/.test(b.title));
+    if(ready){currentCategory=ready.category;openBook(ready,ready.edited.indexOf('## 前言'));}
+    else $('status').textContent='未找到相符的本機版本。若書在 OneDrive，請連線後從書櫃開啟原書。';
   }
 }).catch(() => { $('status').textContent = '此瀏覽器目前無法存取本地書庫，仍可開啟試讀。'; });
 
