@@ -95,7 +95,7 @@ header{border:0}
 .cover{width:52px;height:79px;border-radius:3px 5px 5px 3px;display:grid;place-items:end center;padding-bottom:6px;background:linear-gradient(90deg,#0002,transparent 6%,#fff3 9%,#0002 12%,transparent 15%),repeating-linear-gradient(90deg,#fff1 0 1px,transparent 1px 3px),repeating-linear-gradient(0deg,#0001 0 1px,transparent 1px 3px),var(--cover);box-shadow:1px 2px 3px #38271130,inset 0 0 0 1px #0002;border:0}
 .cover .camellia{position:static;width:30px;opacity:1;color:#f1d39a}
 .footer-flower .camellia{width:23px}
-#prose h2:before,#draft h2:before{content:"";display:inline-block;width:1.15em;height:1.15em;margin-inline-end:.5em;vertical-align:middle;background:currentColor;color:#bc6657;mask:var(--flower) center/contain no-repeat;-webkit-mask:var(--flower) center/contain no-repeat}
+#prose h2:before,#draft h2:before,.sheet-probe h2:before{content:"";display:inline-block;width:1.15em;height:1.15em;margin-inline-end:.5em;vertical-align:middle;background:currentColor;color:#bc6657;mask:var(--flower) center/contain no-repeat;-webkit-mask:var(--flower) center/contain no-repeat}
 #page{position:relative}
 #reader{position:relative}
 #reader:after{position:absolute;content:"";right:3px;bottom:59px;width:34px;height:34px;pointer-events:none;background:#985848;opacity:.13;mask:var(--flower) center/contain no-repeat;-webkit-mask:var(--flower) center/contain no-repeat}
@@ -160,7 +160,7 @@ header{border:0}
  .section-head .tools{flex-wrap:wrap}
 }
 @media(max-width:340px){#cabinets{grid-template-columns:1fr}}
-#prose .print-index,#draft .print-index{display:flex;vertical-align:top;writing-mode:vertical-rl;align-items:center;box-sizing:border-box;font:400 1em/1.2 var(--serif);padding:0;margin:0;color:inherit;letter-spacing:0;white-space:nowrap;border:0;background:transparent}
+#prose .print-index,#draft .print-index,.sheet-probe .print-index{display:flex;vertical-align:top;writing-mode:vertical-rl;align-items:center;box-sizing:border-box;font:400 1em/1.2 var(--serif);padding:0;margin:0;color:inherit;letter-spacing:0;white-space:nowrap;border:0;background:transparent}
 #prose button.print-index:hover,#prose button.print-index:focus-visible{color:var(--petal)}
 .print-index i{flex:1;border-left:1px dotted currentColor;opacity:.32;margin-block:0;margin-inline:.75em}
 .print-index small{font:inherit;font-size:.79em;opacity:.8}
@@ -400,7 +400,7 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 #prose .poem-link{color:inherit;display:block;font:inherit;background:none;padding:0;text-align:left;border:0;cursor:pointer}
 #prose .poem-link:hover,#prose .poem-link:focus-visible{text-decoration:underline;text-underline-offset:.2em}
 #reader[data-flow="英文詩集"] .pagination,#reader[data-flow="英文橫排"] .pagination{flex-direction:row-reverse}
-#prose[lang="en"] h2:before,#draft[lang="en"] h2:before{display:none}
+#prose[lang="en"] h2:before,#draft[lang="en"] h2:before,.sheet-probe[lang="en"] h2:before{display:none}
 </style>
 </head>
 <body>
@@ -475,13 +475,13 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
   <div class="dialog-actions"><button class="outline danger" id="empty-bin">清空回收站</button><button class="primary" data-close>關閉</button></div>
 </dialog>
 <style>
+.sheet-probe{visibility:hidden;pointer-events:none}
 #proof,#page{position:relative;overflow:clip;direction:ltr}
 #desk{grid-template-columns:minmax(340px,38%) minmax(0,1fr)}
 #options{overflow-x:hidden}
 #options .sheet-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 #options .sheet-tools button{padding:6px 10px}
 #options #sheet-no{width:65px;text-align:center;margin:0;padding:6px}
-#type-metrics{display:block;min-height:1.6em;margin:-5px 0 10px;font:13px/1.6 var(--sans);color:var(--muted);font-variant-numeric:tabular-nums}
 #options #local-face,#options #local-size{flex:1;width:auto;margin:0;padding:6px}
 #options #manuscript{display:block;resize:vertical;height:clamp(185px,41dvh,520px);font-size:17px;overflow-wrap:anywhere}
 #global-size{display:flex;gap:5px;align-items:center;margin-bottom:9px}
@@ -537,7 +537,6 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
     <div class="sheet-tools"><select id="local-face" aria-label="選取文字的字體"><option value="auto" selected disabled hidden>字體</option><option>楷體</option><option>宋體</option><option>游明朝</option><option>黑體</option><option>Georgia</option><option>Times New Roman</option><option value="">跟隨全書</option></select>
     <select id="local-size" aria-label="選取文字的字號"><option value="auto" selected disabled hidden>字號</option><option value="12">12 px</option><option value="13">13 px</option><option value="14">14 px</option><option value="15">15 px</option><option value="16">16 px</option><option value="17">17 px</option><option value="18">18 px</option><option value="19">19 px</option><option value="20">20 px</option><option value="21">21 px</option><option value="22">22 px</option><option value="23">23 px</option><option value="24">24 px</option><option value="25">25 px</option><option value="26">26 px</option><option value="27">27 px</option><option value="28">28 px</option><option value="29">29 px</option><option value="30" selected>30 px</option><option value="31">31 px</option><option value="32">32 px</option><option value="33">33 px</option><option value="34">34 px</option><option value="35">35 px</option><option value="36">36 px</option><option value="37">37 px</option><option value="38">38 px</option><option value="39">39 px</option><option value="40">40 px</option><option value="41">41 px</option><option value="42">42 px</option><option value="43">43 px</option><option value="44">44 px</option><option value="45">45 px</option><option value="46">46 px</option><option value="47">47 px</option><option value="48">48 px</option><option value="">跟隨全書</option></select>
     </div>
-    <output id="type-metrics" aria-label="實際顯示字號" aria-live="off"></output>
     <label id="flow-label">本書排版<select id="flow"><option>直排</option><option>橫排</option><option>英文橫排</option><option>英文詩集</option></select></label>
     <div id="global-size"><span>全書字號</span><input type="hidden" id="range-size"><button type="button" class="outline" id="smaller" aria-label="縮小全書字號">A−</button><button type="button" class="outline" id="larger" aria-label="放大全書字號">A＋</button></div>
     <button class="outline" type="button" id="front-mode">封面排版</button>
@@ -545,7 +544,7 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
     <div class="sheet-tools" aria-label="段落對齊"><button class="outline" id="align-start">靠前</button><button class="outline" id="align-center">居中</button><button class="outline" id="align-end">靠後</button><button class="outline" id="align-justify">兩端對齊</button><button class="quiet" id="align-auto">預設</button></div>
     <div id="font-note" role="status"></div>
     <textarea id="manuscript" aria-label="本頁正文" spellcheck="false"></textarea>
-    <div class="sheet-tools"><button id="chapter" type="button" class="outline" aria-haspopup="dialog">目錄</button><button id="manual-page" type="button" class="outline" title="游標之後的文字從下一頁開始">在此分頁</button><button id="join-page" type="button" class="outline" title="把本頁開頭至游標的文字併入上一頁">併入上一頁</button><button id="repage" class="outline">重新分頁</button></div>
+    <div class="sheet-tools"><button id="chapter" type="button" class="outline" aria-haspopup="dialog">目錄</button><button id="manual-page" type="button" class="outline" title="游標之後的文字從下一頁開始">在此分頁</button><button id="join-page" type="button" class="outline" title="按原字號盡量併入上一頁，最多至游標處">併入上一頁</button><button id="repage" class="outline">重新分頁</button></div>
     <details id="book-settings"><summary>全書排版與書籍資料</summary>
     <label class="tick front-check"><input type="checkbox" id="use-front">在正文前顯示封面</label>
     <div class="book-fields">
@@ -1178,7 +1177,6 @@ function paginate(text,s,runs=[],prepared=false,breaks=[],joins=[]){
   const result=[];
   let from=0,ri=0;
   // Joined pages are bounded by source offsets, not by volatile page numbers.
-  const fixed=new Map(joins.map(([a,b])=>[a,b]));
   const bounds=joins.length?[...new Set([...breaks,...joins.flatMap(([a,b])=>[a,b]),text.length])].sort((a,b)=>a-b):[...breaks,text.length];
   for(const to of bounds){
     if(to<=from||to>text.length)continue;
@@ -1188,7 +1186,7 @@ function paginate(text,s,runs=[],prepared=false,breaks=[],joins=[]){
       const [a,b,...style]=runs[k];
       local.push([Math.max(a-from,0),Math.min(to,b)-from,...style]);
     }
-    const pages=fixed.get(from)===to?[0]:pageRange(text.slice(from,to),s,local,from,from>0&&text[from-1]!=='\n');
+    const pages=pageRange(text.slice(from,to),s,local,from,from>0&&text[from-1]!=='\n');
     for(const pos of pages)result.push(from+pos);
     from=to;
   }
@@ -1304,17 +1302,14 @@ function pieces(line,pos,runs=[],put){
   if(cursor<line.length)put(line.slice(cursor));
   if(!line)put('　');
 }
-let draftLines=[],draftFit;
-function fitPage(width,height,contentWidth,contentHeight){
-  return width&&height?Math.min(1,width/contentWidth,height/contentHeight):0;
-}
-function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
-  const preview=box!==page;
+let draftLines=[];
+function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=false){
+  const preview=!measuring&&box!==page;
   if(preview)draftLines=[];
   s=screenLayout(s);
   body.lang=bookLang(s);
   const w=page.clientWidth,h=page.clientHeight,v=isVertical(s);
-  box.style.background=papers[s.paper];
+  if(!measuring)box.style.background=papers[s.paper];
   body.style.cssText=typeStyle(s)+'position:absolute;left:0;top:0;transform-origin:0 0;'+(v?'height:'+h+'px;width:max-content;min-width:'+w+'px':'width:'+w+'px;height:max-content;min-height:'+h+'px');
   const frag=document.createDocumentFragment();
   if(!isEnglish(s)){
@@ -1350,7 +1345,7 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
       const extent=Math.max(1,h-s.top-s.bottom);
       const cap=v?extent/(label.length+number.length+4+(indent?2:0)):Infinity;
       const size=Math.min(s.size*(indent ? .9 : 1),cap);
-      if(preview)draftLines.push({start:pos+base,end:pos+base+line.length,face:'宋體',size,cap});
+      if(preview)draftLines.push({start:pos+base,end:pos+base+line.length,face:'宋體',size});
       item.className='print-index';
       item.style.cssText='width:'+(s.size*s.leading)+'px;height:'+extent+'px;font-size:'+size+'px;padding-top:'+(indent?2:0)+'em';
       if(active)item.onclick=()=>{showPage(locate(readerCuts,target));remember();page.focus({preventScroll:true});};
@@ -1415,10 +1410,14 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
     frag.append(el);
   });
   body.replaceChildren(frag);
-  const bw=Math.max(w,body.offsetWidth||0),bh=Math.max(h,body.offsetHeight||0);
-  const scale=fitPage(box.clientWidth,box.clientHeight,bw,bh);
-  // The preview and reader fit the same unscaled sheet into different viewports.
-  if(preview)draftFit={reader:fitPage(w,h,bw,bh),proof:scale};
+  if(measuring){
+    if(!body.offsetWidth||!body.offsetHeight)return null;
+    return Math.max(body.offsetWidth,body.scrollWidth||0)<=w&&Math.max(body.offsetHeight,body.scrollHeight||0)<=h;
+  }
+  // Fitting a preview to the panel must not change a joined sheet's type size.
+  const joined=(preview?joinedPages:currentBook?.pageJoins)?.some(([l,r])=>l<=base+start&&base+start<r);
+  const bw=joined?w:Math.max(w,body.offsetWidth||0),bh=joined?h:Math.max(h,body.offsetHeight||0);
+  const scale=Math.min(1,box.clientWidth/bw,box.clientHeight/bh);
   body.style.transform='translate('+((box.clientWidth-bw*scale)/2)+'px,'+((box.clientHeight-bh*scale)/2)+'px) scale('+scale+')';
 }
 function displayText(book){return book.edited ?? (book.traditional||isEnglish(book.layout) ? book.content : traditional(book.content));}
@@ -1588,7 +1587,86 @@ function layoutSource(){
     functions.map(fn=>fn.toString()).join('\n')+
     '\nonmessage=({data:d})=>{page=d.page;const pages=paginate(d.text,d.style,d.runs,false,d.breaks,d.joins);postMessage({pages,map:verseMap});};';
 }
+// A join is a preference, never permission to shrink a page. The worker supplies
+// normal breakpoints, then the main thread checks only the joined sheets.
+function measureJoin(edit,start,end){
+  const source=edit?draftText:readerTypeset,style=edit?readStyle():look;
+  const runs=edit?fonts:currentBook.runs||[];
+  const box=edit?$('proof'):page;
+  const from=Math.max(0,start-48);
+  let text=source.slice(from,end);
+  if(edit)text=scanText(text,style,source);
+  const probe=document.createElement('div');
+  if(box.appendChild&&page.clientWidth&&page.clientHeight){
+    probe.className='sheet-probe';
+    box.appendChild(probe);
+    try{
+      const fits=paint(box,probe,style,text,start-from,end-from,runs,edit?align:currentBook.align,
+        from,paragraph(source,start),true);
+      if(fits!==null)return fits;
+    }finally{probe.remove();}
+  }
+  const local=[];
+  for(const [a,b,f,z] of runs){
+    if(a>=end)break;
+    if(b>start)local.push([Math.max(0,a-start),Math.min(b,end)-start,f,z]);
+  }
+  return pageRange(text.slice(start-from),style,local,start,start>0&&source[start-1]!=='\n').length===1;
+}
+// Find the longest fitting prefix without splitting a grapheme, e.g. a
+// combining accent or a family emoji. The cursor is an upper bound.
+function largestJoin(edit,left,limit,floor=left){
+  const source=edit?draftText:readerTypeset;
+  let to=limit;
+  const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
+  if(to<source.length){
+    if(segmenter)to=left+segmenter.segment(source.slice(left,to+64)).containing(to-left).index;
+    else if(/[\uDC00-\uDFFF]/.test(source[to]))to--;
+  }
+  if(to<=floor)return floor;
+  if(measureJoin(edit,left,to))return to;
+  const offsets=[floor];
+  const part=source.slice(floor,to);
+  if(segmenter){
+    for(const {index} of segmenter.segment(part))if(index)offsets.push(floor+index);
+  }else{
+    let pos=floor;
+    for(const c of part){pos+=c.length;if(pos<to)offsets.push(pos);}
+  }
+  let lo=0,hi=offsets.length;
+  while(hi-lo>1){
+    const mid=(lo+hi)>>1;
+    if(measureJoin(edit,left,offsets[mid]))lo=mid;
+    else hi=mid;
+  }
+  return offsets[lo];
+}
+function fitJoins(pages,edit){
+  const joins=edit?joinedPages:currentBook.pageJoins;
+  if(!joins?.length)return pages;
+  for(const [start,end] of joins){
+    const first=locate(pages,start),last=locate(pages,end-1);
+    if(pages[first]!==start||end<=start)continue;
+    const splits=[];
+    let left=start;
+    while(left<end){
+      const next=largestJoin(edit,left,end);
+      if(next<=left){
+        // Even one glyph cannot fit in this viewport. Keep the remaining
+        // natural breaks so the reader can always advance.
+        for(let n=first+1;n<=last;n++)if(pages[n]>left)splits.push(pages[n]);
+        break;
+      }
+      if(next<end)splits.push(next);
+      left=next;
+    }
+    pages.splice(first+1,last-first,...splits);
+  }
+  return pages;
+}
 function applyLayout({pages,map}){
+  if(map)verseMap=map;
+  fitJoins(pages,true);
   const start=cuts[sheet],a=start+(manuscript.selectionStart||0),b=start+(manuscript.selectionEnd||0);
   const direction=manuscript.selectionDirection;
   const cursor=direction==='backward'?a:b;
@@ -1597,7 +1675,6 @@ function applyLayout({pages,map}){
   const top=manuscript.scrollTop,optionsTop=$('options').scrollTop,note=$('font-note').textContent;
   const same=start===pos&&end===start+buffer.length;
   cuts=pages;
-  if(map)verseMap=map;
   loadSheet(n);
   $('options').scrollTop=optionsTop;
   $('font-note').textContent=note;
@@ -1754,7 +1831,7 @@ function updateManual(){
   const joined=joinedPages.some(([a])=>a===cuts[sheet]);
   $('join-page').disabled=!joined&&!sheet;
   $('join-page').textContent=joined?'取消併頁':'併入上一頁';
-  $('join-page').title=joined?'恢復本頁原有的分頁方式':'把本頁開頭至游標的文字併入上一頁';
+  $('join-page').title=joined?'恢復本頁原有的分頁方式':'按原字號盡量併入上一頁，最多至游標處';
   const remove=manualCuts.includes(manualPosition());
   $('manual-page').textContent=remove?'取消手動分頁':'在此分頁';
   $('manual-page').title=remove?'移除此處的手動分頁，恢復自動排版':'游標之後的文字從下一頁開始';
@@ -1774,14 +1851,20 @@ $('join-page').onclick=()=>{
   }
   if(!sheet)return;
   const previous=cuts[sheet-1],limit=cuts[sheet+1]??draftText.length;
-  let at=start+(manuscript.selectionEnd||0);
+  let at=manuscript.selectionEnd?start+manuscript.selectionEnd:limit;
   if(at<limit&&draftText[at]==='\n')at++;
   if(!draftText.slice(at,limit).trim())at=limit;
-  if(!draftText.slice(start,at).trim()||/[\uDC00-\uDFFF]/.test(draftText[at])){
-    $('font-note').textContent='請把游標放在要併入上一頁的文字末尾。';return;
+  const requested=at;
+  at=largestJoin(true,previous,requested,start);
+  if(at<=start||!draftText.slice(start,at).trim()){
+    $('font-note').textContent='上一頁已滿，原字號下沒有可併入的空間。';
+    return;
   }
   stopLayout();
+  // An older join can now span several pages. Replace any overlapping
+  // preference rather than writing nested, invalid ranges to the backup.
   const prior=joinedPages.find(([l,r])=>l===previous&&r===start);
+  joinedPages=joinedPages.filter(([l,r])=>r<=previous||l>=at||r===start&&l===previous);
   const restore=manualCuts.includes(start)?start:0;
   manualCuts=manualCuts.filter(p=>p!==start);
   if(prior)prior[1]=at;
@@ -1793,7 +1876,7 @@ $('join-page').onclick=()=>{
   manuscript.focus();
   manuscript.setSelectionRange?.(at-previous,at-previous);
   updateManual();
-  $('font-note').textContent='已併入本頁。內容較多時會縮小顯示，可取消併頁。';
+  $('font-note').textContent=at<requested?'已按原字號盡量併入，剩餘文字保留在下一頁。':'已按原字號併頁。';
   queueLayout();
 };
 $('manual-page').onclick=()=>{
@@ -1828,7 +1911,7 @@ studio.onkeydown=e=>{
 };
 // Read existing formatting without changing the manuscript or starting pagination.
 function selectionFormat(a,b){
-  let face,size,rendered,lo=0,hi=fonts.length;
+  let face,size,lo=0,hi=fonts.length;
   while(lo<hi){
     const mid=(lo+hi)>>1;
     if(fonts[mid][1]<=a)lo=mid+1;else hi=mid;
@@ -1844,36 +1927,21 @@ function selectionFormat(a,b){
     if(!/^[\r\n]+$/.test(manuscript.value.slice(a-cuts[sheet],end-cuts[sheet]))){
       const f=local?.[2]||base?.face||$('face').value;
       const z=local?.[3]||base?.size||draftSize;
-      const effective=Math.min(z,base?.cap??Infinity);
-      if(face===undefined){face=f;size=z;rendered=effective;}
+      if(face===undefined){face=f;size=z;}
       else{
         if(face!==f)face=null;
         if(size!==z)size=null;
-        if(rendered!==effective)rendered=null;
-        if(face===null&&size===null&&rendered===null)break;
+        if(face===null&&size===null)break;
       }
     }
     a=end;
   }
-  return {face,size,rendered};
-}
-function showTypeMetrics({rendered,size}){
-  const note=$('type-metrics');
-  if(!draftFit?.reader||!draftFit.proof){note.textContent='';return;}
-  const {reader,proof}=draftFit;
-  const measure=scale=>rendered===undefined?Number((scale*100).toFixed(1))+'%':
-    rendered===null?'混合':Number((rendered*scale).toFixed(2))+' px';
-  const parts=['閱讀 '+measure(reader),'預覽 '+measure(proof)];
-  if(reader<1)parts.push(joinedPages.some(([a])=>a===cuts[sheet])?'併頁縮小':'整頁縮小');
-  if(rendered!=null&&size!=null&&rendered<size)parts.push('目錄縮小');
-  const label=parts.join('　·　');
-  if(note.textContent!==label)note.textContent=label;
+  return {face,size};
 }
 function reflectSelection(){
   if(!studio.open||editingFront||composing||!cuts)return;
   const a=manuscript.selectionStart,b=manuscript.selectionEnd;
   const format=a<b?selectionFormat(cuts[sheet]+a,cuts[sheet]+b):{};
-  showTypeMetrics(format);
   for(const key of ['face','size']){
     const select=$('local-'+key),value=format[key];
     select.disabled=a===b;
@@ -1989,7 +2057,7 @@ studio.oninput=e=>{
 $('repage').onclick=()=>{
   stopLayout();
   syncSheet();const pos=cuts[sheet];
-  cuts=paginate(draftText,readStyle(),fonts,false,manualCuts,joinedPages);loadSheet(locate(cuts,pos));
+  cuts=paginate(draftText,readStyle(),fonts,false,manualCuts,joinedPages);fitJoins(cuts,true);loadSheet(locate(cuts,pos));
 };
 // Positions are UTF-16 offsets in the manuscript. Never put markup into edited text.
 let draftNav={};
@@ -3068,6 +3136,7 @@ function drawBook(pos){
   readerTypeset=scanText(readerText,look);
   readerCuts=paginate(readerTypeset,look,currentBook.runs,true,currentBook.pageBreaks,currentBook.pageJoins);
   readingVerseMap=verseMap;
+  fitJoins(readerCuts,false);
   $('verse-preview').hidden=!isEnglish(look)||isVerse(look);
   directoryTargets=new Map();
   readerOutline=collectOutline(readerText,currentBook.outline,look,verseMap);
