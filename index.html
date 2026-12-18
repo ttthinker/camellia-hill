@@ -1215,15 +1215,20 @@ function scanText(text,style,source=text){
 // Look inside the last column when no nearby row ended at a natural stop.
 function chineseBreak(text,start,end,words){
   if(!/[\u3400-\u9fff]/.test(text[end-1])||!/[\u3400-\u9fff\u2060]/.test(text[end]))return end;
-  const floor=Math.max(start+1,end-16);
-  for(let p=end-1;p>=floor;p--){
-    if(/[。！？；、：;!?]/.test(text[p-1])&&/[\u3400-\u9fff]/.test(text[p]))return p;
+  // Leave at least three characters together when the paragraph ends
+  // immediately beyond the sheet. Never move a comma to the page edge.
+  const rest=text.slice(end,end+5).split('\n')[0];
+  const tail=rest.replace(/[。，！？；：）」』】》〉]+$/u,'');
+  if(/^[\u3400-\u9fff]{1,2}$/u.test(tail)){
+    const at=end-(3-tail.length);
+    if(at>start&&/^[\u3400-\u9fff]+$/u.test(text.slice(at-1,end)))return at;
   }
-  if(!words)return end;
-  const lo=Math.max(start,end-12);
-  const part=text.slice(lo,end+12);
-  const token=words.segment(part).containing(end-lo);
-  if(token&&token.index+lo>start&&token.index+lo<end&&!/[,，]\u200b?$/.test(text.slice(start,token.index+lo)))return token.index+lo;
+  // A sentence may continue across the page. Protect a two-character
+  // word only when moving one character suffices.
+  if(!words||end-start<2||/[,，]/.test(text[end-2]))return end;
+  const lo=Math.max(start,end-8);
+  const token=words.segment(text.slice(lo,end+8)).containing(end-lo);
+  if(token&&token.index+lo===end-1&&token.segment.length===2)return end-1;
   return end;
 }
 
@@ -1727,7 +1732,7 @@ function layoutSource(){
 function phoneLayout(){
   return !!window.matchMedia?.('(max-width:740px),(max-height:500px) and (pointer:coarse)').matches;
 }
-function measureJoin(edit,start,end){
+function measureJoin(edit,start,end,requireDOM=false){
   const source=edit?draftText:readerTypeset,style=edit?readStyle():look;
   const runs=edit?fonts:currentBook.runs||[];
   const box=edit?$('proof'):page;
@@ -1744,6 +1749,7 @@ function measureJoin(edit,start,end){
       if(fits!==null)return fits;
     }finally{probe.remove();}
   }
+  if(requireDOM)return null;
   const local=[];
   for(const [a,b,f,z] of runs){
     if(a>=end)break;
@@ -1807,16 +1813,50 @@ function fitJoins(pages,edit){
   }
   return pages;
 }
-// Check only pages that are being opened. DOM fonts and line breaking on
-// mobile can differ from the worker's estimates, especially with mixed runs.
-function fitPhonePage(pages,index,edit,anchor){
-  if(!phoneLayout()||!page.clientWidth||!page.clientHeight||!page.appendChild)return index;
+// Refine only the visible sheet. Do not pull a new paragraph, heading,
+// contents entry or explicitly placed text across a page boundary.
+function fillContinuation(pages,index,edit,text,marks,breaks,joins){
+  const start=pages[index],end=pages[index+1];
+  if(end==null||breaks.includes(end)||joins.some(([l,r])=>l<=end&&end<=r))return;
+  const row=paragraph(text,end);
+  if(row===end||text[end]==='\n'||marks?.[row]||/^#{1,3}\s/.test(text.slice(row,row+4)))return;
+  const stop=text.indexOf('\n',end),lineEnd=stop<0?text.length:stop;
+  if(text.slice(row,lineEnd).includes('\t'))return;
+  const next=pages[index+2]??text.length;
+  const limit=Math.min(lineEnd,next,end+64);
+  if(limit<=end||!measureJoin(edit,start,end+1,true))return;
+  let to=largestJoin(edit,start,limit,end);
+  if(to<lineEnd){
+    if(lineEnd-to<=5){
+      const rest=text.slice(to,lineEnd).trim().replace(/[。，！？；：）」』】》〉]+$/u,'');
+      if(/^[\u3400-\u9fff]{1,2}$/u.test(rest))to=Math.max(end,to-(3-rest.length));
+    }
+    // Never strand a closing mark or opening bracket, or split a Latin word.
+    while(to>end&&(/[，。、；：？！）」』】》〉…,.!?;:]/.test(text[to])||/[（「『【《〈]/.test(text[to-1])))to--;
+    if(/[a-zA-Z]/.test(text[to-1])&&/[a-zA-Z]/.test(text[to])){
+      while(to>end&&/[a-zA-Z'’-]/.test(text[to-1]))to--;
+    }
+  }
+  if(to<=end||!text.slice(end,to).trim())return;
+  if(to<lineEnd&&/[,，]/.test(text[to-1])&&to>end+1&&/[\u3400-\u9fff]/.test(text[to-2]))to-=2;
+  if(to<=end||!measureJoin(edit,start,to,true))return;
+  if(!text.slice(to,next).trim())pages.splice(index+1,1);
+  else pages[index+1]=to;
+}
+function fitVisiblePage(pages,index,edit,anchor){
+  if(!page.clientWidth||!page.clientHeight||!page.appendChild)return index;
+  const phone=phoneLayout(),english=isEnglish(edit?readStyle():look);
+  if(!phone&&english)return index;
   const text=edit?draftText:readerTypeset,marks=edit?draftNav:readerMarks;
   const breaks=(edit?manualCuts:currentBook.pageBreaks)||[];
   const joins=(edit?joinedPages:currentBook.pageJoins)||[];
   while(index<pages.length){
     const start=pages[index],end=pages[index+1]??text.length;
-    if(end<=start||measureJoin(edit,start,end)!==false)break;
+    if(end<=start)break;
+    if(!phone||measureJoin(edit,start,end,true)!==false){
+      if(!english)fillContinuation(pages,index,edit,text,marks,breaks,joins);
+      break;
+    }
     let split=largestJoin(edit,start,end);
     if(split<=start||split>=end)break;
     const row=paragraph(text,split),mark=marks?.[row];
@@ -1844,7 +1884,7 @@ function applyLayout({pages,map}){
   const direction=manuscript.selectionDirection;
   const cursor=direction==='backward'?a:b;
   const anchor=cursor>start&&cursor===b?cursor-1:cursor;
-  const n=fitPhonePage(pages,locate(pages,anchor),true,anchor);
+  const n=fitVisiblePage(pages,locate(pages,anchor),true,anchor);
   const pos=pages[n],end=pages[n+1]??draftText.length;
   const top=manuscript.scrollTop,optionsTop=$('options').scrollTop,note=$('font-note').textContent;
   const same=start===pos&&end===start+buffer.length;
@@ -1972,7 +2012,7 @@ function refreshDraft(refit=false){
   reflectSelection();
 }
 function loadSheet(n){
-  sheet=fitPhonePage(cuts,Math.min(cuts.length-1,Math.max(0,n)),true);
+  sheet=fitVisiblePage(cuts,Math.min(cuts.length-1,Math.max(0,n)),true);
   pendingRange=null;
   firstParagraph=paragraph(draftText,cuts[sheet]);
   buffer=draftText.slice(cuts[sheet],cuts[sheet+1]);
@@ -2394,7 +2434,7 @@ function openIndex(edit){
     button.onclick=()=>{
       indexPanel.close();
       if(edit){
-        goSheet(fitPhonePage(cuts,locate(cuts,entry.row),true,entry.row));
+        goSheet(fitVisiblePage(cuts,locate(cuts,entry.row),true,entry.row));
         const offset=entry.row-cuts[sheet];
         manuscript.focus();manuscript.setSelectionRange(offset,offset);
       }else{
@@ -3311,7 +3351,7 @@ function showPage(i,anchor){
     $('position').textContent='封面';
     return;
   }
-  readerIndex=fitPhonePage(readerCuts,Math.max(0,Math.min(readerCuts.length-1,i)),false,anchor);
+  readerIndex=fitVisiblePage(readerCuts,Math.max(0,Math.min(readerCuts.length-1,i)),false,anchor);
   paint(page,$('prose'),look,readerTypeset,readerCuts[readerIndex],readerCuts[readerIndex+1]??readerText.length,currentBook.runs,currentBook.align,0,paragraph(readerTypeset,readerCuts[readerIndex]));
   $('prev').disabled=!readerIndex&&!currentBook.front;
   $('next').disabled=readerIndex===readerCuts.length-1;
