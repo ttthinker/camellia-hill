@@ -994,12 +994,18 @@ function typeStyle(s) {
 }
 // Retain the source offsets used by the editor, font runs and backups.
 function scanText(text,style,source=text){
-  if(isEnglish(style)||!source.includes('===== Page ')||typeof Intl.Segmenter!=='function')return text;
-  const words=new Intl.Segmenter('zh-Hant',{granularity:'word'});
+  if(isEnglish(style)||!source.includes('===== Page '))return text;
+  const words=typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh-Hant',{granularity:'word'}):null;
   let prev=0;
   return text.replace(/\n/g,(mark,i)=>{
     const from=prev;prev=i+1;
-    if(i-from<24||!/[\u3400-\u9fff]/.test(text[i-1])||!/[\u3400-\u9fff]/.test(text[i+1])||text[from]==='#')return mark;
+    // A single OCR line wrap after a comma continues the same paragraph.
+    if(text[from]!=='#'&&/[\u3400-\u9fff「『《（“]/.test(text[i+1])){
+      let k=i-1;
+      while(k>from&&/[ \t　]/.test(text[k]))k--;
+      if(k>from&&/[,，]/.test(text[k])&&/[\u3400-\u9fff]/.test(text.slice(from,k)))return '\u200b';
+    }
+    if(!words||i-from<24||!/[\u3400-\u9fff]/.test(text[i-1])||!/[\u3400-\u9fff]/.test(text[i+1])||text[from]==='#')return mark;
     const before=text.slice(i-10,i),after=text.slice(i+1,i+11);
     const word=words.segment(before+after).containing(before.length);
     return word&&word.index<before.length?'\u2060':mark;
@@ -1010,13 +1016,13 @@ function chineseBreak(text,start,end,words){
   if(!/[\u3400-\u9fff]/.test(text[end-1])||!/[\u3400-\u9fff\u2060]/.test(text[end]))return end;
   const floor=Math.max(start+1,end-16);
   for(let p=end-1;p>=floor;p--){
-    if(/[。！？；，、：,;!?]/.test(text[p-1])&&/[\u3400-\u9fff]/.test(text[p]))return p;
+    if(/[。！？；、：;!?]/.test(text[p-1])&&/[\u3400-\u9fff]/.test(text[p]))return p;
   }
   if(!words)return end;
   const lo=Math.max(start,end-12);
   const part=text.slice(lo,end+12);
   const token=words.segment(part).containing(end-lo);
-  if(token&&token.index+lo>start&&token.index+lo<end)return token.index+lo;
+  if(token&&token.index+lo>start&&token.index+lo<end&&!/[,，]\u200b?$/.test(text.slice(start,token.index+lo)))return token.index+lo;
   return end;
 }
 
@@ -1030,7 +1036,9 @@ function chooseBreak(text,rows,room,first,end,used){
       const tail=text.slice(Math.max(left.at,at-24),at).trimEnd().replace(/[”’"'」』）)】]+$/u,'');
       const stop=/[。！？.!?…]$/u.test(tail)&&!/(?:\b(?:Mr|Dr|Mrs|Ms|Prof|St)|\b[A-Z])\.$/.test(tail);
       const split=left.para===right.para;
-      let value=(!split?95:stop?85:/[;；:：]$/.test(tail)?65:/[,，、]$/.test(tail)?40:20);
+      const comma=/[,，][ \t　]*\u200b?$/.test(tail);
+      let value=comma?20:!split?95:stop?85:/[;；:：]$/.test(tail)?65:/、$/.test(tail)?40:20;
+      if(comma&&j!==end)value-=200;
       value-=Math.max(0,spare)*310+(end-j)*4;
       if(left.title)value-=160;
       if(split){
@@ -1084,7 +1092,7 @@ function paginate(text,s,runs=[],prepared=false){
           const c=String.fromCodePoint(text.codePointAt(at));
           while(ri<runs.length&&runs[ri][1]<=at)ri++;
           const run=runs[ri],factor=run&&run[0]<=at&&run[3]?run[3]/s.size:step;
-          const units=factor/step*(/[\u0300-\u036f\ufe00-\ufe0f\u200d\u2060]/u.test(c)?0:/[ -~]/.test(c) ? .62 : 1);
+          const units=factor/step*(/[\u0300-\u036f\ufe00-\ufe0f\u200b\u200d\u2060]/u.test(c)?0:/[ -~]/.test(c) ? .62 : 1);
           const opening=/[（「『【“‘(]/.test(c);
           if(units&&x+units+(opening?1:0)>limit&&at>row&&text[at-1]!=='\u200d'&&text[at-1]!=='\u2060'&&!/[，。！？；、：）」』】]/.test(c))break;
           height=Math.max(height,factor);
