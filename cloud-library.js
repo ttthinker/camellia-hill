@@ -258,7 +258,7 @@ driveTrial=(()=>{
     const stable=readArchive(archive({...rest,layout:rest.layout||layoutOf({}),category:'其他'},0)).records[0];
     delete stable.category;delete stable.deletedAt;
     if(stable.edited===displayText({...stable,edited:undefined}))delete stable.edited;
-    for(const key of ['runs','align','pageBreaks','pageJoins','outline'])
+    for(const key of ['runs','align','blocks','pageBreaks','pageJoins','outline'])
       if(stable[key]&&!Object.keys(stable[key]).length)delete stable[key];
     if(!stable.front)delete stable.front;
     return stable;
