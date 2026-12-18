@@ -406,11 +406,32 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 #quark-trial .trial-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 #quark-trial select{min-width:0;max-width:100%;width:16em;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:7px}
 #quark-trial a{text-decoration:none}
+#od{padding:1rem 0;border-bottom:1px solid var(--line);line-height:1.65}
+#od p{font-size:14px;margin:.55rem 0}
+#od a{color:inherit}
+#od code{overflow-wrap:anywhere}
+#od input{max-width:100%;box-sizing:border-box;border:1px solid var(--line);padding:9px;background:var(--paper);color:inherit;border-radius:5px}
+#od .od-row{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}
+#od-list button{max-width:100%;overflow-wrap:anywhere;text-align:start}
+#od-sync{font-size:13px;margin:0;text-align:center}
 </style>
 </head>
 <body>
 <header><div class="bar"><button id="home" class="brand"><span class="seal" aria-hidden="true"><span class="camellia"></span></span>海榴書房</button><button type="button" id="theme-toggle" aria-label="黑夜模式" aria-pressed="false" title="切換黑夜模式"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20.8 14.2A9 9 0 0 1 9.8 3.1a9 9 0 1 0 11 11.1Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></g></svg><span id="theme-label">黑夜模式</span></button><button id="import" class="primary">＋ 匯入書籍</button></div></header>
 <main id="library">
+ <section id="od" hidden aria-label="OneDrive 試用">
+  <div class="od-row"><strong>OneDrive · 雲端書櫃</strong><button id="od-login" class="primary" hidden>登入 Microsoft</button><button id="od-change" class="outline" hidden>更換應用程式 ID</button><button id="od-out" class="outline" hidden>中斷連線</button></div>
+  <div id="od-config" hidden>
+   <p>站主首次設定 · 到 <a href="https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/CreateApplicationBlade" target="_blank" rel="noopener noreferrer">Microsoft 註冊應用程式 ↗</a>，名稱填「海榴書房」，選「僅個人 Microsoft 帳戶」。平台選「單頁應用程式（SPA）」，重新導向 URI 填 <code>https://ttthinker.github.io/camellia-hill/onedrive.html</code>。在 API 權限加入 Microsoft Graph 委派權限 Files.ReadWrite.AppFolder。</p>
+   <form id="od-form" class="od-row"><input id="od-id" required maxlength="36" size="37" placeholder="應用程式（用戶端）ID" aria-label="公開的應用程式 ID" autocomplete="off"><button class="outline">儲存到本機</button></form>
+  </div>
+  <p>只使用 OneDrive 的書房專屬資料夾。首次連線會寫入《山茶試讀》並讀回核對，不會上傳下方的本機藏書。</p>
+  <p id="od-msg" role="status">正在準備登入…</p>
+  <div id="od-tools" hidden><div class="od-row"><button id="od-add" class="primary">新增雲端藏書</button><input type="file" id="od-file" accept=".epub,.txt,.md" hidden><button id="od-refresh" class="outline">重新整理</button></div>
+   <p>點書名才下載正文。雲端書的排版請按「儲存本書」，閱讀進度會自動同步。</p>
+   <div id="od-list" class="od-row"></div>
+  </div>
+ </section>
  <section id="quark-trial" hidden aria-label="夸克網盤試用">
   <div class="trial-actions"><strong>夸克網盤 · 試用</strong>
    <select id="quark-book" aria-label="選擇一本書"><option value="">山茶試讀（範例）</option></select>
@@ -434,6 +455,7 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
  </section>
 </main>
 <main id="reader" hidden>
+ <p id="od-sync" role="status" hidden></p>
  <div class="readbar"><button id="leave" class="outline">返回書架</button><div id="book-title"></div><span class="chapter-tab"><svg aria-hidden="true" viewBox="0 0 14 20"><path fill="currentColor" d="M2 1h10v18l-5-3.5L2 19Z"/></svg><button type="button" aria-haspopup="dialog" id="open-index" hidden>目錄</button></span><div class="size"><button class="outline" id="verse-preview" hidden>詩集排版</button><button class="outline" id="edit">編輯排版</button></div></div>
  <article id="page" tabindex="0" aria-label="書籍正文"><div id="prose"></div></article>
  <div class="pagination"><button id="next" class="outline">下一頁</button><output id="position"></output><button id="prev" class="outline">上一頁</button></div>
@@ -820,6 +842,7 @@ let progress = setting('jj-progress', {});
 let latest = setting('jj-latest', '');
 let currentCategory = null;
 let currentBook = null;
+let driveTrial=null;
 let size = setting('jj-size', 23);
 let scrollTimer;
 
@@ -2229,7 +2252,8 @@ $('commit').onclick=async()=>{
   $('commit').disabled=true;
   try{
     const book=draftBook(),makeDefault=$('as-default').checked;
-    await storeBooks([book]);
+    if(driveTrial?.owns(currentBook))await driveTrial.commit(book);
+    else await storeBooks([book]);
     Object.assign(currentBook,book);
     if(makeDefault){defaultLayout=book.layout;save('hill-layout',defaultLayout);}
     const front=editingFront&&book.front&&sheet===0;
@@ -2800,7 +2824,7 @@ function renderLibrary() {
   }
 }
 function showCategory(category) {
-  if (currentBook) { remember(); queueBackup(); }
+  if (currentBook) { remember(); if(driveTrial?.owns(currentBook))driveTrial.leave();else queueBackup(); }
   clearTimeout(scrollTimer);
   currentBook = null;
   currentCategory = category;
@@ -3108,14 +3132,14 @@ function showPage(i){
 }
 function remember() {
   if (!currentBook || showingFront || page.hidden || $('reader').hidden) return;
+  if(driveTrial?.owns(currentBook)){driveTrial.position(ratio());return;}
   progress[currentBook.id] = ratio();
   save('jj-progress', progress);
   queueBackup(30000);
 }
 function openBook(book,pos) {
   currentBook = book;
-  latest = book.id;
-  save('jj-latest', latest);
+  if(!driveTrial?.owns(book)){latest = book.id;save('jj-latest', latest);}
   $('library').hidden = true;
   $('footer').hidden = true;
   $('import').hidden = true;
@@ -3145,7 +3169,7 @@ function drawBook(pos){
   }
   $('open-index').hidden=!readerOutline.length;
   $('open-index').textContent=isVerse(look)?'詩目':'目錄';
-  const start=pos===undefined?Math.round((progress[currentBook.id]||0)*(readerCuts.length-1)):locate(readerCuts,pos);
+  const start=pos===undefined?Math.round((driveTrial?.owns(currentBook)?driveTrial.ratio():progress[currentBook.id]||0)*(readerCuts.length-1)):locate(readerCuts,pos);
   showPage(pos===-1&&currentBook.front?-1:start);
 }
 function turn(direction){showPage((showingFront?-1:readerIndex)+direction);remember();}
@@ -3301,5 +3325,15 @@ storedBooks().then(stored => {
   setupBackup().then(()=>{if(updated)queueBackup();});
 }).catch(() => { $('status').textContent = '此瀏覽器目前無法存取本地書庫，仍可開啟試讀。'; });
 
+if(window.location?.hash==='#onedrive'){
+  $('od').hidden=false;
+  function driveScript(src,ready){
+    const script=document.createElement('script');
+    script.src=src;script.onload=ready;
+    script.onerror=()=>{$('od-msg').textContent='載入失敗，請重新整理。';};
+    document.head.append(script);
+  }
+  driveScript('msal-4.30.0.min.js',()=>driveScript('drive-trial.js',()=>{}));
+}
 </script>
 </body></html>
