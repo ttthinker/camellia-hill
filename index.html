@@ -493,31 +493,31 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 @media(max-width:740px){#desk{grid-template-columns:minmax(0,1fr);grid-template-rows:32% minmax(0,1fr)}#options{padding-right:2px}#options #manuscript{height:23dvh}}
 </style>
 <style id="front-css">
-.front{
+.hill-title-page{
  --stock:#faf5e8;--type:#233f35;--vine:#51715c;--rose:#aa3743;--edge:#b59a68;
  position:absolute;inset:0;container-type:size;overflow:hidden;direction:ltr;writing-mode:horizontal-tb;
  color:var(--type);background:radial-gradient(ellipse at 52% 44%,transparent 36%,#a7895014),var(--stock);
  font:400 16px/1.5 var(--serif,serif);letter-spacing:normal;white-space:normal;text-align:center
 }
-.night #page .front,.night #proof:not(.original) .front,.front.dark{
+.night #page .hill-title-page,.night #proof:not(.original) .hill-title-page,.hill-title-page.dark{
  --stock:#152f3e;--type:#f0e9d7;--vine:#96b9b5;--rose:#ed8792;--edge:#b7a381
 }
-.front:before,.front:after{content:"";position:absolute;inset:4cqh 3.4cqw;border:1px solid var(--edge);opacity:.62;pointer-events:none}
-.front:after{inset:calc(4cqh + 4px) calc(3.4cqw + 4px);opacity:.26}
-.front .bough{position:absolute;bottom:0;left:0;width:30%;max-width:46cqh;height:auto;color:var(--vine)}
-.front .bud{top:0;left:auto;right:0;bottom:auto;transform:rotate(180deg);width:24%;max-width:34cqh;opacity:.78}
-.front .bloom{color:var(--rose)}
-.front .inscription{position:absolute;inset:14% 21% 20%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3.4cqmin}
-.front .inscription>*{flex:none;max-inline-size:100%;margin:0;overflow-wrap:anywhere;text-wrap:balance}
-.front h1{font:400 1em/1.38 var(--serif,serif);letter-spacing:.095em}
-.front .by{font-size:.43em;letter-spacing:.16em;line-height:1.65}
-.front .by:before{content:"";display:block;inline-size:2.8em;block-size:1px;background:var(--edge);margin:0 auto 1.3em;margin-block:0 1.3em;margin-inline:auto}
-.front .upright{writing-mode:vertical-rl}
-.front .upright h1{font-family:var(--title,"Kaiti TC",serif);letter-spacing:.15em}
-.front .latin h1{font-family:Georgia,"Times New Roman",serif;line-height:1.12;letter-spacing:.018em}
-.front .latin .by{font:italic .45em/1.42 Georgia,serif;letter-spacing:.04em}
-.front .imprint{position:absolute;bottom:7.6%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.7em;font:400 clamp(9px,2.3cqmin,17px)/1.3 var(--title,serif);letter-spacing:.28em;white-space:nowrap}
-.front .imprint svg{width:1.8em;height:1.8em;color:var(--rose);border:1px solid;border-radius:14%;transform:rotate(-4deg)}
+.hill-title-page:before,.hill-title-page:after{content:"";position:absolute;inset:4cqh 3.4cqw;border:1px solid var(--edge);opacity:.62;pointer-events:none}
+.hill-title-page:after{inset:calc(4cqh + 4px) calc(3.4cqw + 4px);opacity:.26}
+.hill-title-page .bough{position:absolute;bottom:0;left:0;width:30%;max-width:46cqh;height:auto;color:var(--vine)}
+.hill-title-page .bud{top:0;left:auto;right:0;bottom:auto;transform:rotate(180deg);width:24%;max-width:34cqh;opacity:.78}
+.hill-title-page .bloom{color:var(--rose)}
+.hill-title-page .inscription{position:absolute;inset:14% 21% 20%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3.4cqmin}
+.hill-title-page .inscription>*{flex:none;max-inline-size:100%;margin:0;overflow-wrap:anywhere;text-wrap:balance}
+.hill-title-page h1{font:400 1em/1.38 var(--serif,serif);letter-spacing:.095em}
+.hill-title-page .by{font-size:.43em;letter-spacing:.16em;line-height:1.65}
+.hill-title-page .by:before{content:"";display:block;inline-size:2.8em;block-size:1px;background:var(--edge);margin:0 auto 1.3em;margin-block:0 1.3em;margin-inline:auto}
+.hill-title-page .upright{writing-mode:vertical-rl}
+.hill-title-page .upright h1{font-family:var(--title,"Kaiti TC",serif);letter-spacing:.15em}
+.hill-title-page .latin h1{font-family:Georgia,"Times New Roman",serif;line-height:1.12;letter-spacing:.018em}
+.hill-title-page .latin .by{font:italic .45em/1.42 Georgia,serif;letter-spacing:.04em}
+.hill-title-page .imprint{position:absolute;bottom:7.6%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.7em;font:400 clamp(9px,2.3cqmin,17px)/1.3 var(--title,serif);letter-spacing:.28em;white-space:nowrap}
+.hill-title-page .imprint svg{width:1.8em;height:1.8em;color:var(--rose);border:1px solid;border-radius:14%;transform:rotate(-4deg)}
 </style>
 <style>
 #options[data-front="true"]>:not(#front-mode,#book-settings,#edit-note),
@@ -525,7 +525,7 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 #options[data-front="true"] #book-settings{border:none}
 #options #front-mode{margin:0 0 10px}
 #options .front-check{gap:8px}
-#reader:has(.front):after{display:none}
+#reader:has(.hill-title-page):after{display:none}
 </style>
 <dialog id="studio"  aria-labelledby="studio-title">
   <div class="tools"><h2 id="studio-title">編輯與排版</h2><button id="discard" class="outline">取消</button><button id="commit" class="primary">儲存本書</button></div>
@@ -1421,7 +1421,7 @@ function coverHTML(b){
   const art=cls=>'<svg xmlns="http://www.w3.org/2000/svg" class="bough '+cls+'" viewBox="0 0 224 210" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+spray+'</svg>';
   const max=latin?10:8;
   const em=Math.min(max,Math.sqrt((latin?6200:3900)/Math.max(1,Array.from(title).length+(author?.length||0)*.25)));
-  return '<header data-hill-cover="1" class="front'+(b.layout.paper==='夜間'?' dark':'')+'">'+art('')+art('bud')+
+  return '<header data-hill-cover="1" class="hill-title-page'+(b.layout.paper==='夜間'?' dark':'')+'">'+art('')+art('bud')+
     '<div class="inscription '+mode+'" style="font-size:2em;font-size:'+em+'cqmin"><h1>'+xml(title)+'</h1>'+
     (author?'<div class="by">'+xml(author)+'</div>':'')+'</div>'+
     '<div class="imprint"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 72 72" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'+seal+'</svg>海榴書房</div></header>';
@@ -2160,7 +2160,7 @@ function publication(b){
   }
   const css='html{writing-mode:'+(isVertical(s)?'vertical-rl':'horizontal-tb')+'}body{margin:0;'+typeStyle(s)+'}p{margin:0;margin-block-end:'+s.gap+'em;text-indent:'+s.indent+'em}h2{font-size:1.25em;break-after:avoid}@media print{body{color:black;background:white}}';
   const lang=bookLang(s);
-  const art=b.front?$('front-css').textContent+' .front{position:relative;width:84vw;height:82vh;margin:auto;break-after:page;page-break-after:always;display:block}':'';
+  const art=b.front?$('front-css').textContent+' .hill-title-page{position:relative;width:84vw;height:82vh;margin:auto;break-after:page;page-break-after:always;display:block}':'';
   const head='<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="'+lang+'" lang="'+lang+'"><head><meta charset="utf-8"/><title>'+xml(titleOf(b))+'</title><style>'+css+art+'</style></head>';
   return {html:'<!DOCTYPE html>'+head+'<body>'+(b.front?coverHTML(b):'<header style="margin-block-end:1.5em"><h1 style="font-size:1.5em;margin:0">'+xml(titleOf(b))+'</h1>'+(b.author?'<div>'+xml(b.author)+'</div>':'')+'</header>')+body+'</body></html>',nav:nav.join('')||'<li><a href="book.xhtml">'+xml(titleOf(b))+'</a></li>'};
 }
