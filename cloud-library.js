@@ -398,7 +398,82 @@ driveTrial=(()=>{
     const file=el('file').files[0];el('file').value='';
     if(file)action(async()=>{try{return await migrate(file);}finally{present();}});
   };
+  // Check only the open document. No writes and no reload of an editor in progress.
+  let watchTimer,checking=false;
+  function watchBook(){
+    if(!opened||opened.book!==currentBook)return;
+    opened.watchSince=Date.now();
+    clearTimeout(watchTimer);
+    watchTimer=setTimeout(checkOpened,5000);
+  }
+  function readable(s){
+    return s&&opened===s&&s.book===currentBook&&s.owner===owner()&&
+      !saving&&!busy&&!document.querySelector('dialog[open]')&&document.visibilityState!=='hidden';
+  }
+  function readingAnchor(next){
+    if(showingFront)return -1;
+    const pos=readerCuts[readerIndex]||0;
+    if(!pos)return 0;
+    const text=displayText(next).replace(/\r\n?/g,'\n');
+    const sample=readerText.slice(pos,pos+40);
+    if(sample&&text.indexOf(sample)>=0&&text.indexOf(sample)===text.lastIndexOf(sample))return text.indexOf(sample);
+    // Whitespace-only edits can move the page boundary into an altered paragraph.
+    const count=readerText.slice(0,pos).replace(/\s/g,'').length;
+    let i=0,n=0;
+    while(i<text.length&&n<count)if(!/\s/.test(text[i++]))n++;
+    return Math.min(i,Math.max(0,text.length-1));
+  }
+  async function checkOpened(){
+    if(checking)return;
+    clearTimeout(watchTimer);
+    const state=opened,tag=state?.tag;
+    checking=true;
+    try{
+      if(!readable(state))return;
+      const entry=remote.get(state.book.id);
+      if(!entry)return;
+      // A sync client can replace a file with a new item at the same path.
+      let info;
+      try{info=await api(item(state.file)+'?$select=id,eTag')}
+      catch(err){
+        if(!err.message.includes('(404)'))throw err;
+        let url=item(root)+'/children?$select=id,name,eTag';
+        while(url&&!info){
+          const page=await api(url);
+          info=page.value.find(f=>f.name===entry.f.name);
+          url=page['@odata.nextLink'];
+        }
+        if(!info)throw err;
+      }
+      if(!readable(state)||state.tag!==tag||!info.eTag||info.id===state.file&&tag===info.eTag)return;
+      const fresh=await fetchBook(state.book.id,{f:{id:info.id}},false);
+      if(!readable(state)||state.tag!==tag||fresh.tag!==info.eTag||fresh.book.deletedAt)return;
+      const pos=readingAnchor(fresh.book);
+      const previous=state.book,oldPos=showingFront?-1:readerCuts[readerIndex];
+      state.book=fresh.book;
+      try{displayBook(fresh.book,pos)}
+      catch(e){state.book=previous;displayBook(previous,oldPos);throw e}
+      state.tag=fresh.tag;state.file=fresh.file;
+      Object.assign(entry.f,{id:state.file,eTag:state.tag});
+      Object.assign(entry,describe(fresh.book));
+      state.watchSince=0;
+      remember();
+      el('sync').textContent='已載入 OneDrive 最新版本。';el('sync').hidden=false;
+      setTimeout(()=>{if(opened===state&&el('sync').textContent==='已載入 OneDrive 最新版本。')el('sync').hidden=true},3500);
+    }catch(e){
+      if(readable(state)&&state.watchSince){
+        el('sync').textContent='暫時無法核對新版，已保留原頁，稍後重試。';el('sync').hidden=false;
+      }
+    }finally{
+      checking=false;
+      if(opened?.watchSince){
+        const age=Date.now()-opened.watchSince;
+        watchTimer=setTimeout(checkOpened,age<120000?6000:age<900000?15000:60000);
+      }
+    }
+  }
   function refresh(){
+    if(opened){checkOpened();return}
     if(!shelfReady||busy||saving||opened||currentBook||changingShelf||document.querySelector('dialog[open]')||Date.now()-lastList<5000)return;
     action(list);
   }
@@ -430,7 +505,7 @@ driveTrial=(()=>{
   window.addEventListener('pagehide',flush);
   action(init);
   return {
-    open:openRemote,importBooks,purge,
+    open:openRemote,importBooks,purge,watchBook,
     sourceName:b=>opened?.book===b?remote.get(b.id)?.f?.name:undefined,
     update:(b,fields)=>change([{id:b.id,fields}],categories),
     reorganize:(entries,next)=>change(entries.map(b=>({id:b.id,fields:{category:b.category}})),next),
@@ -440,7 +515,7 @@ driveTrial=(()=>{
       opened.pos=pos;opened.dirty=true;
       clearTimeout(timer);timer=setTimeout(flush,900);
     },
-    leave(){flush();opened=null;el('sync').hidden=true;present();},
+    leave(){clearTimeout(watchTimer);flush();opened=null;el('sync').hidden=true;present();},
     async commit(book){
       if(!opened||busy||saving)throw failure('請稍後再試。');
       const state=opened;

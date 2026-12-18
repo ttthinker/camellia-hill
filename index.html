@@ -3429,7 +3429,7 @@ async function showAiSource(entry,entries){
     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
     if(!aiPanel.open||epoch!==aiEpoch)return;
     aiSource={...info,全文SHA256:Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')};
-    $('ai-info').textContent='Codex 將在電腦上讀寫 OneDrive 同步檔。請先確認同步完成，排版期間請勿在其他地方編輯。';
+    $('ai-info').textContent='Codex 將在電腦上讀寫 OneDrive 同步檔。同步後書房將自動更新。請勿同時編輯。';
     $('ai-send').disabled=false;
   }catch{$('ai-info').textContent='無法核對書稿版本，請重新開啟書籍。'}
 }
@@ -3467,8 +3467,10 @@ $('ai-send').onclick=()=>{
   try{
     const {url,dir}=aiDraft();
     save('ai-onedrive-dir',dir);
-    aiPanel.close();
-    $('edit-note').textContent='請等 OneDrive 同步完成，再回書架重開本書。請勿儲存舊稿。';
+    syncSheet();
+    if(draftKey()!==beforeDraft)throw Error('編輯內容已變動，請先儲存再重試。');
+    aiPanel.close();studio.close();
+    driveTrial.watchBook();
     window.location.href=url;
   }catch(e){$('ai-info').textContent=e.message}
 };
@@ -3805,7 +3807,7 @@ if(cloudMode){
     script.onerror=()=>{$('cloud-note').textContent='OneDrive 載入失敗，請重新整理。';$('od-state').textContent='連接失敗';$('od-msg').textContent='載入失敗，請重新整理。';};
     document.head.append(script);
   }
-  driveScript('msal-4.30.0.min.js',()=>driveScript('cloud-library.js?v=b8fde5db2f',()=>{}));
+  driveScript('msal-4.30.0.min.js',()=>driveScript('cloud-library.js?v=78b692b3ae',()=>{}));
 }
 </script>
 </body></html>
