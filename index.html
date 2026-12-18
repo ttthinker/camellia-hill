@@ -3458,6 +3458,13 @@ function aiStyleReference(entries,entry,start){
 const aiPdfKey=id=>'ai-proof-pdf:'+id;
 async function showAiSource(entry,entries){
   if(driveTrial?.hasCheckpoint&&!driveTrial.hasCheckpoint(currentBook)){
+    const pendingBook=currentBook;
+    $('font-note').textContent='正在核對版本備份…';
+    await driveTrial.historyReady();
+    if(!studio.open||pendingBook!==currentBook||draftKey()!==beforeDraft||aiPanel.open)return;
+    $('font-note').textContent='';
+  }
+  if(driveTrial?.hasCheckpoint&&!driveTrial.hasCheckpoint(currentBook)){
     $('font-note').textContent='版本備份尚未完成。請先重新整理，確認備份後再進行 AI 排版。';return
   }
   const file=driveTrial?.sourceName?.(currentBook);
@@ -3894,7 +3901,7 @@ if(cloudMode){
     script.onerror=()=>{$('cloud-note').textContent='OneDrive 載入失敗，請重新整理。';$('od-state').textContent='連接失敗';$('od-msg').textContent='載入失敗，請重新整理。';};
     document.head.append(script);
   }
-  driveScript('msal-4.30.0.min.js',()=>driveScript('cloud-library.js?v=2ea7d379af',()=>{}));
+  driveScript('msal-4.30.0.min.js',()=>driveScript('cloud-library.js?v=002918ff56',()=>{}));
 }
 </script>
 </body></html>

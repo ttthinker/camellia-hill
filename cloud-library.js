@@ -19,10 +19,10 @@ driveTrial=(()=>{
     if(error)$('status').textContent=text;
     else if(!busy&&shelfReady)$('status').textContent=text||warning;
   }
-  async function run(fn){
+  async function run(fn,opening=false){
     if(busy||saving)throw failure('正在處理上一項操作，請稍候再試。');
     busy=true;message('正在連接 OneDrive…');
-    try{const result=await fn();busy=false;message(typeof result==='string'?result:'');return result;}
+    try{if(!opening)await pendingHistory;const result=await fn();busy=false;message(typeof result==='string'?result:'');return result;}
     catch(e){busy=false;const msg=explain(e);message(msg,true);throw failure(msg);}
   }
   function action(fn){return run(fn).catch(()=>{});}
@@ -146,23 +146,42 @@ driveTrial=(()=>{
     if(!f.id||!f.eTag)throw failure('書櫃版本未確認，請重新整理。');
     catalogFile=f;paths=data._paths;
   }
-  async function fetchBook(id,entry=remote.get(id),includeMarker=true){
+  // A single in-memory manuscript, never persisted. Always revalidate both
+  // file identifiers and eTags against the active OneDrive account.
+  let recentBody=null,recentMarker=null;
+  async function readCurrent(file,cache){
+    const accountId=owner(),info=await metadata(file);
+    if(cache&&cache.owner===accountId&&cache.file===file&&info.eTag&&cache.tag===info.eTag)return cache;
+    return {...await read(file,info),file,owner:accountId};
+  }
+  async function readPlace(entry){
+    // Leaving a book can still be creating its marker. The body need not wait.
+    if(entry.writingPlace)await entry.writingPlace;
+    const marker=entry.marker;
+    if(!marker)return null;
+    try{
+      const place=await readCurrent(marker.id,recentMarker);
+      marker.eTag=place.tag;
+      recentMarker=place;
+      return place.data;
+    }catch{return false}
+  }
+  async function fetchBook(id,entry=remote.get(id),includeMarker=true,opening=false){
     if(!entry)throw failure('此書已移除，請重新整理。');
-    const {f,marker}=entry;
-    const {data,tag}=await read(f.id);
+    const {f}=entry;
+    const [body,place]=await Promise.all([
+      readCurrent(f.id,recentBody),includeMarker?readPlace(entry):null
+    ]);
+    const {data,tag}=body;
     let parsed;
     try{parsed=readArchive(data);}catch{throw failure('無法讀取《'+entry.title+'》的排版資料。');}
     const book=parsed.records[0];
-    if(parsed.records.length!==1||book.id!==id||!tag)throw failure('書檔識別或版本不符，未寫入。');
+    if(parsed.records.length!==1||book.id!==id||!tag||body.owner!==owner())throw failure('書檔識別或版本不符，未寫入。');
+    if(opening||opened?.book.id===id)recentBody=body;
     let pos=parsed.positions[id]||0;
-    if(includeMarker&&marker){
-      try{
-        const saved=await read(marker.id);
-        marker.eTag=saved.tag;
-        if(saved.data.tag===tag&&Number.isFinite(saved.data.pos)&&saved.data.pos>=0&&saved.data.pos<=1)pos=saved.data.pos;
-      }catch{warning='暫時無法載入書籤，已使用書檔內的閱讀進度。';}
-    }
-    return {book,tag,pos,file:f.id,marker,owner:owner()};
+    if(place===false)warning='暫時無法載入書籤，已使用書檔內的閱讀進度。';
+    if(place&&place.tag===tag&&Number.isFinite(place.pos)&&place.pos>=0&&place.pos<=1)pos=place.pos;
+    return {book,tag,pos,file:f.id,marker:entry.marker,owner:owner()};
   }
   async function list(){
     let url=item(root)+'/children?$select=id,name,eTag,lastModifiedDateTime',files=[];
@@ -279,6 +298,7 @@ driveTrial=(()=>{
   async function versions(){
     const state=opened;
     if(!state||busy||saving)throw failure('請稍候再試。');
+    await state.ready;
     await checkpoint(state);
     const {records}=await readHistory(state);
     if(opened!==state||!records.length||JSON.stringify(edition(records[0].book))!==JSON.stringify(edition(state.book)))
@@ -296,24 +316,38 @@ driveTrial=(()=>{
   function showHistoryWarning(state){
     if(state.historyWarning&&opened===state){el('sync').textContent=state.historyWarning;el('sync').hidden=false;}
   }
+  // Do the expensive history work after rendering. Writes and account changes
+  // still wait on this barrier; ordinary page turns and opens never do.
+  let pendingHistory=Promise.resolve();
   async function openRemote(id){
-    return action(async()=>{
+    let ready;
+    await run(async()=>{
       assertReady();
       const origin=currentCategory;
       $('status').textContent='正在從 OneDrive 讀取…';
-      await progressQueue;
-      const state=await fetchBook(id);
+      const state=await fetchBook(id,remote.get(id),true,true);
       if(currentBook||origin!==currentCategory)return;
       const entry=remote.get(id);
       delete entry.broken;Object.assign(entry,describe(state.book));entry.f.eTag=state.tag;
       if(state.book.deletedAt){present();throw failure('這本書已移至回收站。');}
-      await keepVersion(state);
-      if(currentBook||origin!==currentCategory)return;
       opened=state;latest=id;
       try{sessionStorage.setItem('hill-open',JSON.stringify([owner(),id]))}catch{}
       el('sync').hidden=true;$('status').textContent='';
-      await openBook(state.book,state.book.front&&state.pos===0?-1:undefined);showHistoryWarning(state);
-    });
+      // Keep the pre-correction cloud record independent of the displayed book.
+      const snapshot={...state,book:{...state.book}};
+      await openBook(state.book,state.book.front&&state.pos===0?-1:undefined);
+      if(entry.checkedTag!==state.tag){
+        ready=state.ready=pendingHistory=pendingHistory.then(async()=>{
+          await new Promise(resolve=>setTimeout(resolve,0));
+          await keepVersion(snapshot);
+          if(state.tag===snapshot.tag){
+            state.historyWarning=snapshot.historyWarning;
+            showHistoryWarning(state);
+          }
+        });
+      }
+    },true).catch(()=>{});
+    await ready;
   }
   async function saveFile(state,book){
     assertReady();
@@ -326,6 +360,8 @@ driveTrial=(()=>{
     await checkpoint(state);
     const saved=await upload(item(state.file)+'/content',data,{'If-Match':state.tag});
     state.tag=await verify(saved,data);
+    if(opened===state||recentBody?.file===state.file)
+      recentBody={owner:state.owner,file:state.file,tag:state.tag,data};
     const x=remote.get(book.id);
     x.f.eTag=state.tag;Object.assign(x,describe(book));
     const updated={...state,book};
@@ -355,6 +391,7 @@ driveTrial=(()=>{
           if(!b.deletedAt||state.book.deletedAt!==b.deletedAt||x.f.eTag!==state.tag)throw failure('回收站已變更，請重新整理。');
           await api(item(x.f.id),{method:'DELETE',headers:{'If-Match':state.tag}});
           remote.delete(b.id);
+          if(recentBody?.file===x.f.id)recentBody=null;
           if(x.history)await api(item(x.history.id),{method:'DELETE',headers:{'If-Match':x.history.eTag}});
           if(x.marker?.eTag)await api(item(x.marker.id),{method:'DELETE',headers:{'If-Match':x.marker.eTag}});
         }
@@ -435,6 +472,7 @@ driveTrial=(()=>{
     return '已移轉 '+added+' 本，相同 '+same+' 本，跳過 '+skipped+' 本。原檔已保留。';
   }
   function reset(){
+    recentBody=recentMarker=null;
     warning='';clearTimeout(timer);account=root=opened=catalogFile=null;remote.clear();paths=[];
     books=[];categories=[];latest='';progress={};currentCategory=null;shelfReady=false;
     el('user').textContent=$('status').textContent='';
@@ -545,6 +583,8 @@ driveTrial=(()=>{
       if(!readable(state)||state.tag!==tag||!info.eTag||info.id===state.file&&tag===info.eTag)return;
       const fresh=await fetchBook(state.book.id,{f:{id:info.id}},false);
       if(!readable(state)||state.tag!==tag||fresh.tag!==info.eTag||fresh.book.deletedAt)return;
+      await state.ready;
+      if(!readable(state)||state.tag!==tag)return;
       await keepVersion(fresh,state.book);
       if(!readable(state)||state.tag!==tag)return;
       const pos=readingAnchor(fresh.book);
@@ -592,6 +632,7 @@ driveTrial=(()=>{
       const marker=await upload(state.marker?item(state.marker.id)+'/content':pathFor(name)+'?@microsoft.graph.conflictBehavior=fail',
         {tag,pos},state.marker?{'If-Match':state.marker.eTag}:{});
       state.marker=marker;
+      if(marker.eTag)recentMarker={file:marker.id,owner:state.owner,tag:marker.eTag,data:{tag,pos}};
       if(remote.has(state.book.id))remote.get(state.book.id).marker=marker;
       if(opened===state){el('sync').hidden=true;showHistoryWarning(state)}
     }).catch(()=>{
@@ -600,6 +641,8 @@ driveTrial=(()=>{
       if(opened===state){el('sync').textContent=note;el('sync').hidden=false;}
       message(note,true);
     });
+    const entry=remote.get(state.book.id);
+    if(entry)entry.writingPlace=progressQueue;
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else refresh();});
   window.addEventListener('pagehide',flush);
@@ -612,6 +655,7 @@ driveTrial=(()=>{
   });
   return {
     open:openRemote,importBooks,purge,watchBook,versions,
+    historyReady:()=>opened?.ready,
     hasCheckpoint:b=>opened?.book===b&&remote.get(b.id)?.checkedTag===opened.tag,
     sourceName:b=>opened?.book===b?remote.get(b.id)?.f?.name:undefined,
     update:(b,fields)=>change([{id:b.id,fields}],categories),
@@ -628,7 +672,7 @@ driveTrial=(()=>{
       const state=opened;
       saving=true;
       try{
-        flush();await progressQueue;
+        flush();await Promise.all([progressQueue,state.ready]);
         await saveFile(state,book);
         let note='已儲存至 OneDrive。';
         try{await writeCatalog();}catch{note='書檔已儲存。書櫃索引待更新，請重新整理。';warning=note;}
