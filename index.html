@@ -401,11 +401,25 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 #prose .poem-link:hover,#prose .poem-link:focus-visible{text-decoration:underline;text-underline-offset:.2em}
 #reader[data-flow="英文詩集"] .pagination,#reader[data-flow="英文橫排"] .pagination{flex-direction:row-reverse}
 #prose[lang="en"] h2:before,#draft[lang="en"] h2:before,.sheet-probe[lang="en"] h2:before{display:none}
+#quark-trial{padding:18px 0;border-bottom:1px solid var(--line)}
+#quark-trial p{font-size:14px;line-height:1.7;margin:10px 0 0}
+#quark-trial .trial-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#quark-trial select{min-width:0;max-width:100%;width:16em;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:7px}
+#quark-trial a{text-decoration:none}
 </style>
 </head>
 <body>
 <header><div class="bar"><button id="home" class="brand"><span class="seal" aria-hidden="true"><span class="camellia"></span></span>海榴書房</button><button type="button" id="theme-toggle" aria-label="黑夜模式" aria-pressed="false" title="切換黑夜模式"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20.8 14.2A9 9 0 0 1 9.8 3.1a9 9 0 1 0 11 11.1Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></g></svg><span id="theme-label">黑夜模式</span></button><button id="import" class="primary">＋ 匯入書籍</button></div></header>
 <main id="library">
+ <section id="quark-trial" hidden aria-label="夸克網盤試用">
+  <div class="trial-actions"><strong>夸克網盤 · 試用</strong>
+   <select id="quark-book" aria-label="選擇一本書"><option value="">山茶試讀（範例）</option></select>
+   <button class="outline" id="quark-download">下載書檔</button>
+   <a class="primary" href="https://pan.quark.cn/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">登入夸克網盤 ↗</a>
+  </div>
+  <p>先下載一本書，再到夸克選「上傳」，選取剛下載的 JSON 檔。書檔未加密，請勿分享。書房不會取得網盤權限或自動同步。</p>
+  <p id="quark-note" role="status" hidden></p>
+ </section>
  <section class="hero" id="hero">
   <div class="intro"><p class="eyebrow" lang="en">Camellia Hill</p><h1>海榴書房</h1><button id="recent" class="outline" hidden></button></div>
   <div class="art" aria-hidden="true"><div class="squall"><i></i><i></i><i></i></div><div class="flakes"><i style="--x:8%;--d:3px;--t:14s;--delay:-0.0s"></i><i style="--x:55%;--d:4px;--t:15s;--delay:-3.7s"></i><i style="--x:3%;--d:5px;--t:16s;--delay:-7.4s"></i><i style="--x:50%;--d:6px;--t:17s;--delay:-11.1s"></i><i style="--x:97%;--d:3px;--t:18s;--delay:-14.8s"></i><i style="--x:45%;--d:4px;--t:19s;--delay:-2.6s"></i><i style="--x:92%;--d:5px;--t:20s;--delay:-6.3s"></i><i style="--x:40%;--d:6px;--t:14s;--delay:-10.0s"></i><i style="--x:87%;--d:3px;--t:15s;--delay:-13.7s"></i><i style="--x:35%;--d:4px;--t:16s;--delay:-1.4s"></i><i style="--x:82%;--d:5px;--t:17s;--delay:-5.1s"></i><i style="--x:30%;--d:6px;--t:18s;--delay:-8.8s"></i><i style="--x:77%;--d:3px;--t:19s;--delay:-12.5s"></i><i style="--x:25%;--d:4px;--t:20s;--delay:-0.2s"></i><i style="--x:72%;--d:5px;--t:14s;--delay:-3.9s"></i><i style="--x:20%;--d:6px;--t:15s;--delay:-7.6s"></i><i style="--x:67%;--d:3px;--t:16s;--delay:-11.4s"></i><i style="--x:15%;--d:4px;--t:17s;--delay:-15.1s"></i></div></div>
@@ -2710,8 +2724,44 @@ function drawBin(){
 }
 $('open-bin').onclick=()=>{drawBin();$('bin-status').textContent='';$('bin').showModal();};
 $('empty-bin').onclick=()=>purgeBooks(books);
+function refreshQuarkTrial(active){
+  const panel=$('quark-trial'), select=$('quark-book');
+  const enabled=window.location?.hash==='#quark-trial';
+  panel.hidden=!enabled;
+  if(!enabled)return;
+  const previous=select.value;
+  select.length=1;
+  for(const b of active){
+    const option=document.createElement('option');
+    option.value=b.id;
+    option.textContent=titleOf(b)+(b.author?' · '+b.author:'');
+    select.append(option);
+  }
+  select.value=active.some(b=>b.id===previous)?previous:'';
+  const note=$('quark-note');
+  note.hidden=true;
+  select.onchange=()=>{note.hidden=true;};
+  $('quark-download').onclick=()=>{
+    try{
+      const b=select.value?books.find(item=>item.id===select.value&&!item.deletedAt):
+        {id:crypto.randomUUID(),title:'山茶試讀',author:'海榴書房',category:'散文',content:'夜雪落在山茶上。枝葉深處，還留著一點紅。'};
+      if(!b)throw Error();
+      const archive=bookArchive({...b,layout:layoutOf(b.layout)});
+      readArchive(archive);
+      const link=document.createElement('a');
+      link.download=titleOf(b).replace(/[\\/:*?"<>|]/g,'_')+'.json';
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(archive)],{type:'application/json'}));
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+      link.click();
+      note.textContent='上傳後，可從夸克下載「'+link.download+'」，在書房頁底的「備份與還原」中匯入。';
+    }catch{note.textContent='書檔匯出失敗，請重新選書再試。';}
+    note.hidden=false;
+  };
+}
+if(window.addEventListener)window.addEventListener('hashchange',()=>refreshQuarkTrial(books.filter(b=>!b.deletedAt)));
 function renderLibrary() {
   const active=books.filter(b=>!b.deletedAt);
+  refreshQuarkTrial(active);
   const count=books.length-active.length;
   $('open-bin').disabled=!shelfReady;
   $('open-bin').textContent=count?'回收站（'+count+'）':'回收站';
