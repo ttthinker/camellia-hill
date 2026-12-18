@@ -160,6 +160,10 @@ header{border:0}
  .section-head .tools{flex-wrap:wrap}
 }
 @media(max-width:340px){#cabinets{grid-template-columns:1fr}}
+#prose .print-index,#draft .print-index{display:flex;vertical-align:top;writing-mode:vertical-rl;align-items:center;box-sizing:border-box;font:400 1em/1.2 var(--serif);padding:0;margin:0;color:inherit;letter-spacing:0;white-space:nowrap;border:0;background:transparent}
+#prose button.print-index:hover,#prose button.print-index:focus-visible{color:var(--petal)}
+.print-index i{flex:1;border-left:1px dotted currentColor;opacity:.32;margin-block:0;margin-inline:.75em}
+.print-index small{font:inherit;font-size:.79em;opacity:.8}
 </style>
 
 
@@ -1087,7 +1091,25 @@ function paginate(text,s,runs=[],prepared=false,breaks=[]){
   }
   return result.length?result:[0];
 }
+function directoryRow(line){
+  return /^(　?)([^\t\n]+)\t([〇一二三四五六七八九十百千0-9—]+)$/.exec(line);
+}
 function pageRange(text,s,runs,origin,carry){
+  if(isVertical(s)&&text.includes('\t')){
+    const lines=text.trimEnd().split('\n');
+    if(lines.every((line,i)=>!i&&/^#{1,3} 目錄$/.test(line)||directoryRow(line))){
+      const capacity=Math.max(1,Math.floor((page.clientWidth-s.left-s.right)/(s.size*s.leading)));
+      const pages=[0];
+      let used=0,at=0;
+      for(let i=0;i<lines.length;i++){
+        const cost=lines[i].startsWith('#')?2:1;
+        const group=directoryRow(lines[i])?.[1]===''&&lines[i+1]?.startsWith('　');
+        if(used&&used+cost+(group&&capacity>1?1:0)>capacity){pages.push(at);used=0;}
+        used+=cost;at+=lines[i].length+1;
+      }
+      return pages;
+    }
+  }
   if(isEnglish(s))return englishPages(text,screenLayout(s),runs,origin,carry);
   const vertical=isVertical(s),w=page.clientWidth-s.left-s.right,h=page.clientHeight-s.top-s.bottom;
   const measure=Math.max(1,Math.floor((vertical?h:w)/(s.size*(1+s.tracking))));
@@ -1191,6 +1213,28 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0){
     while(end>start&&text[end-1]==='\n')end--;
   }
   eachLine(text,start,end,(tag,line,pos,continued,row)=>{
+    const entry=v&&tag==='p'&&directoryRow(line);
+    if(entry){
+      const [,indent,label,number]=entry;
+      const target=directoryTargets.get(label);
+      const active=box===page&&Number.isInteger(target);
+      const item=document.createElement(active?'button':'div');
+      const extent=Math.max(1,h-s.top-s.bottom);
+      const size=Math.min(s.size*(indent ? .9 : 1),extent/(label.length+number.length+4+(indent?2:0)));
+      item.className='print-index';
+      item.style.cssText='width:'+(s.size*s.leading)+'px;height:'+extent+'px;font-size:'+size+'px;padding-top:'+(indent?2:0)+'em';
+      if(active)item.onclick=()=>{showPage(locate(readerCuts,target));remember();page.focus({preventScroll:true});};
+      const name=document.createElement('span'),dots=document.createElement('i'),num=document.createElement('small');
+      const id=label.match(/^\d+\.\d+/);
+      if(id){
+        const section=document.createElement('span');
+        section.style.cssText='text-combine-upright:all;font-family:Georgia,serif;margin-inline-end:.55em';
+        section.textContent=id[0];name.append(section,label.slice(id[0].length).trim());
+      }else name.textContent=label;
+      num.textContent=number==='—'?'':number;
+      if(!num.textContent)dots.style.visibility='hidden';
+      item.append(name,dots,num);frag.append(item);return;
+    }
     const map=box===page?readingVerseMap:verseMap;
     const verse=isVerse(s),title=tag==='h2'||(verse&&map.titles.has(base+row));
     const target=verse&&box===page?map.links.get(base+row):undefined;
@@ -1318,7 +1362,7 @@ function stopLayout(){
   layoutWorker?.terminate();layoutWorker=null;
 }
 function layoutSource(){
-  const functions=[paginate,pageRange,chooseBreak,scanText,chineseBreak,prosePages,screenLayout,englishPages,verseIndex,versePages,eachLine];
+  const functions=[paginate,directoryRow,pageRange,chooseBreak,scanText,chineseBreak,prosePages,screenLayout,englishPages,verseIndex,versePages,eachLine];
   return 'const faces='+JSON.stringify(faces)+',headingLine='+headingLine+',englishMode='+JSON.stringify(englishMode)+',verseMode='+JSON.stringify(verseMode)+
     ',isEnglish='+isEnglish+',isVerse='+isVerse+',isVertical='+isVertical+';let page,verseMap;\n'+
     functions.map(fn=>fn.toString()).join('\n')+
@@ -2379,6 +2423,7 @@ $('category-form').onsubmit=async event=>{
 };
 
 const page = $('page');
+let directoryTargets=new Map();
 let readerText='',readerTypeset='',readerCuts=[0],readerIndex=0;
 const ratio=()=>readerIndex/Math.max(1,readerCuts.length-1);
 function showPage(i){
@@ -2419,8 +2464,10 @@ function drawBook(pos){
   readerCuts=paginate(readerTypeset,look,currentBook.runs,true,currentBook.pageBreaks);
   readingVerseMap=verseMap;
   $('verse-preview').hidden=!isEnglish(look)||isVerse(look);
+  directoryTargets=new Map();
   const toc=$('toc'),headings=[];
   eachLine(readerText,0,readerText.length,(tag,text,at,continued,row)=>{
+    if(tag==='h2'&&isVertical(look))directoryTargets.set(text.trim(),directoryTargets.has(text.trim())?null:row);
     if(tag==='h2'||(isVerse(look)&&verseMap.titles.has(row)))headings.push(new Option(text,locate(readerCuts,row)));
   });
   toc.replaceChildren(new Option(isVerse(look)?'詩目':'章節',''),...headings);
