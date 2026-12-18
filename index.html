@@ -406,41 +406,27 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 #quark-trial .trial-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 #quark-trial select{min-width:0;max-width:100%;width:16em;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:7px}
 #quark-trial a{text-decoration:none}
-#od{border-bottom:1px solid var(--line);padding:10px 0;font-size:14px}
-#od .od-bar,#od-tools:not([hidden]),#od-list{display:flex;align-items:center;gap:14px;min-width:0}
-#od-tools:not([hidden]),#od-list{flex:1}
-#od-list{overflow:auto;scrollbar-width:thin}
-#od-list button,#od button:not(.outline){border:none;background:none;color:var(--ink);padding:6px 0;font:inherit;white-space:nowrap}
-#od-list button{max-width:100%;flex:none;overflow:hidden;text-overflow:ellipsis;text-align:left}
-#od #od-list button+button{border-left:1px solid var(--line);padding-left:14px}
-#od .od-brand{letter-spacing:.04em;color:var(--muted);font:16px Georgia,serif}
-#od button:hover{text-decoration:underline;text-underline-offset:4px}
-#od #od-more{font:20px Georgia;padding:3px 7px}
-#od-login{margin-left:auto}
-#od-msg{margin:6px 0;color:var(--muted);overflow-wrap:anywhere}
-#od-msg:empty{display:none}
+#footer{flex-direction:row;align-items:center;flex-wrap:wrap}
+#od-more{display:inline-flex;gap:8px;align-items:center;padding:10px 0 10px 8px;min-height:44px;border:0;background:none;color:var(--green);font:14px var(--serif);letter-spacing:.04em}
+#od-more[hidden]{display:none}
+#od-more:hover{text-decoration:underline;text-underline-offset:5px}
+#od-more[data-state=error]{color:#aa354b}
+.night #od-more[data-state=error]{color:#ffb7bb}
+#od-more svg{width:22px;height:22px}
+#od-msg:empty,#od-user:empty{display:none}
+#od-menu .od-options [hidden]{display:none}
+#od-menu #od-msg{max-height:25vh;overflow:auto}
 #od-local select{width:100%;min-width:0;color:var(--ink);background:var(--paper);padding:10px;border:1px solid var(--line);border-radius:4px;font:inherit}
 #od-menu p,#od-local p{overflow-wrap:anywhere;color:var(--muted);font-size:14px;line-height:1.7}
 #od-menu .od-options button{display:block;text-align:left;width:100%;font:inherit;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;color:inherit}
 #od-menu .od-options button:hover{color:var(--green);text-decoration:underline}
-@media(max-width:620px){#od .od-bar,#od-tools:not([hidden]),#od-list{gap:8px}}
 #od-sync{font-size:13px;margin:0;text-align:center}
 </style>
 </head>
 <body>
 <header><div class="bar"><button id="home" class="brand"><span class="seal" aria-hidden="true"><span class="camellia"></span></span>海榴書房</button><button type="button" id="theme-toggle" aria-label="黑夜模式" aria-pressed="false" title="切換黑夜模式"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20.8 14.2A9 9 0 0 1 9.8 3.1a9 9 0 1 0 11 11.1Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></g></svg><span id="theme-label">黑夜模式</span></button><button id="import" class="primary">＋ 匯入書籍</button></div></header>
 <main id="library">
- <section id="od" hidden aria-label="OneDrive 試用">
-  <div class="od-bar"><span class="od-brand">OneDrive</span><button id="od-login" class="outline" hidden>登入 Microsoft</button>
-   <div id="od-tools" hidden>
-    <div id="od-list" aria-label="雲端藏書"></div>
-
-    <button id="od-more" aria-label="OneDrive 選單" aria-haspopup="dialog">⋯</button>
-   </div>
-  </div>
-  <p id="od-msg" role="status">正在連接…</p>
-  <input type="file" id="od-file" accept=".epub,.txt,.md" hidden>
- </section>
+ <input type="file" id="od-file" accept=".epub,.txt,.md" hidden>
  <dialog id="od-local" aria-labelledby="od-copy-title">
   <h2 id="od-copy-title">取回本機</h2>
   <p id="od-destination"></p>
@@ -450,7 +436,8 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
  </dialog>
  <dialog id="od-menu" aria-labelledby="od-menu-title">
   <h2 id="od-menu-title">OneDrive</h2><p id="od-user"></p>
-  <div class="od-options"><button id="od-choose">取回本機</button><button id="od-auto">啟用自動備份</button><button id="od-add">從檔案新增雲端書</button><button id="od-refresh">重新整理</button><div id="od-backup"></div><button id="od-out">中斷連線</button></div>
+  <p id="od-msg" role="status"></p>
+  <div class="od-options"><button id="od-login" hidden>登入 Microsoft</button><div id="od-tools" hidden><button id="od-choose">取回本機</button><button id="od-auto">啟用自動備份</button><button id="od-add">從檔案新增雲端書</button><button id="od-refresh">重新整理</button><button id="od-out">中斷連線</button></div><div id="od-backup"></div></div>
   <div class="dialog-actions"><button class="outline" data-close>關閉</button></div>
  </dialog>
  <section id="quark-trial" hidden aria-label="夸克網盤試用">
@@ -481,7 +468,11 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
  <article id="page" tabindex="0" aria-label="書籍正文"><div id="prose"></div></article>
  <div class="pagination"><button id="next" class="outline">下一頁</button><output id="position"></output><button id="prev" class="outline">上一頁</button></div>
 </main>
-<footer id="footer"><span class="footer-mark"><span aria-hidden="true" class="footer-flower"><span class="camellia"></span></span>海榴書房</span><button class="outline" id="backup-open" disabled>備份與還原</button></footer>
+<footer id="footer"><span class="footer-mark"><span aria-hidden="true" class="footer-flower"><span class="camellia"></span></span>海榴書房</span><button class="outline" id="backup-open" disabled>備份與還原</button>
+<button id="od-more" aria-haspopup="dialog" aria-controls="od-menu" hidden>
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.45" aria-hidden="true"><path d="M6.4 18.4a4.6 4.6 0 0 1-.7-9.1 6.65 6.65 0 0 1 12.8.9 4.12 4.12 0 0 1-.5 8.2Z"/></svg>
+ <span id="od-state" aria-live="polite">登入 OneDrive</span>
+</button></footer>
 <dialog id="backup-panel" aria-labelledby="backup-title">
   <h2 id="backup-title">備份與還原</h2>
   <p>請建立或選取名為「海榴書房」的專用資料夾。授權後，匯入書籍或返回書架時，網站會自動將備份寫入這個資料夾。</p>
@@ -800,9 +791,9 @@ function completePaths(keys){
   }
   return [...set];
 }
-function cabinetCard(key,i,active){
+function cabinetCard(key,i,active,paths=categories){
   const title=leaf(key),total=active.filter(b=>within(b.category,key)).length;
-  const children=categories.filter(c=>parentOf(c)===key).length;
+  const children=paths.filter(c=>parentOf(c)===key).length;
   const detail=total+' 本'+(children?' · '+children+' 子櫃':'');
   const btn=document.createElement('button');
   btn.className='cabinet';
@@ -841,7 +832,9 @@ function cabinetCard(key,i,active){
   const label=document.createElement('span'),name=document.createElement('strong'),info=document.createElement('small');
   label.className='cabinet-label';name.textContent=title;info.textContent=detail;
   label.append(name,info);btn.append(art,label);
-  return managedTile(btn,title,()=>manageCategory(key));
+  const row=managedTile(btn,title,()=>manageCategory(key));
+  if(!categories.includes(key))row.lastChild.hidden=true;
+  return row;
 }
 function drawPath(){
   const bar=$('cabinet-path');
@@ -2806,9 +2799,12 @@ function refreshQuarkTrial(active){
 }
 if(window.addEventListener)window.addEventListener('hashchange',()=>refreshQuarkTrial(books.filter(b=>!b.deletedAt)));
 function renderLibrary() {
-  const active=books.filter(b=>!b.deletedAt);
-  refreshQuarkTrial(active);
-  const count=books.length-active.length;
+  const local=books.filter(b=>!b.deletedAt);
+  refreshQuarkTrial(local);
+  const count=books.length-local.length;
+  const active=driveTrial?.shelf(local)??local;
+  const paths=driveTrial?completePaths([...categories,...active.map(b=>b.category)]):categories;
+  if(currentCategory!==null&&!paths.includes(currentCategory))currentCategory=null;
   $('open-bin').disabled=!shelfReady;
   $('open-bin').textContent=count?'回收站（'+count+'）':'回收站';
   $('hero').hidden = currentCategory !== null;
@@ -2816,20 +2812,26 @@ function renderLibrary() {
   drawPath();
   $('heading').textContent=currentCategory===null?'藏書櫃':leaf(currentCategory);
   $('add-category').textContent=currentCategory===null?'＋ 新增書櫃':'＋ 新增子書櫃';
-  $('rename-category').hidden = currentCategory === null;
+  $('rename-category').hidden = currentCategory === null||!categories.includes(currentCategory);
   $('rename-category').disabled = !shelfReady;
-  const recentBook = active.find(book => book.id === latest);
+  const recentBook = local.find(book => book.id === latest);
   $('recent').hidden = !recentBook;
   if (recentBook) {
     $('recent').textContent = '繼續閱讀 · ' + byline(recentBook);
     $('recent').onclick = () => {currentCategory=recentBook.category;openBook(recentBook);};
   }
   const grid = $('grid');
-  const sub=categories.filter(c=>parentOf(c)===currentCategory);
-  $('cabinets').replaceChildren(...sub.map((key,i)=>cabinetCard(key,i,active)));
+  const sub=paths.filter(c=>parentOf(c)===currentCategory);
+  $('cabinets').replaceChildren(...sub.map((key,i)=>cabinetCard(key,i,active,paths)));
   $('cabinets').hidden=!sub.length;
   const direct=active.filter(b=>b.category===currentCategory);
-  const cards=direct.map((book,i)=>managedTile(tile(titleOf(book),isSample(book)?[book.author,'試讀'].filter(Boolean).join(' · '):(book.author||'本地藏書'),colors[(categories.indexOf(currentCategory)+i)%colors.length],()=>openBook(book,book.front?-1:undefined)),byline(book),()=>manageBook(book)));
+  const cards=direct.map((book,i)=>{
+    const cloud=book.cloudOnly;
+    const subtitle=isSample(book)?[book.author,'試讀'].filter(Boolean).join(' · '):(book.author||(cloud?'雲端藏書':'本地藏書'));
+    const card=tile(titleOf(book),subtitle,colors[(paths.indexOf(currentCategory)+i)%colors.length],
+      ()=>cloud?driveTrial.open(book.id):openBook(book,book.front?-1:undefined));
+    return managedTile(card,byline(book),()=>cloud?driveTrial.retrieve(book.id):manageBook(book));
+  });
   $('book-group').hidden=!sub.length||!cards.length;
   grid.hidden=!cards.length&&!!sub.length;
   grid.replaceChildren(...cards);
@@ -2862,7 +2864,8 @@ function openImport() {
   $('import-dialog').importJob=null;
   $('import-form').reset();
   $('import-status').textContent = '';
-  $('destination').replaceChildren(...categories.map(name => new Option(fullName(name), name)));
+  const choices=currentCategory?completePaths([...categories,currentCategory]):categories;
+  $('destination').replaceChildren(...choices.map(name => new Option(fullName(name), name)));
   $('destination').value = currentCategory ?? categories[0];
   $('import-dialog').showModal();
 }
@@ -3053,6 +3056,7 @@ $('import-form').onsubmit = async event => {
     }
     await storeBooks(additions);
     books.push(...additions);
+    if(!categories.includes(destination)){categories=completePaths([...categories,destination]);save('jj-categories',categories);}
     $('import-dialog').close();
     showCategory(destination);
     queueBackup();
@@ -3070,7 +3074,8 @@ function openCategoryForm(oldName=null){
   const editing=oldName!==null;
   $('category-title').textContent=editing?'重新命名或移動書櫃':(currentCategory?'新增子書櫃':'新增書櫃');
   const parent=$('cabinet-parent');
-  parent.replaceChildren(new Option('最上層',''),...categories.filter(c=>!editing||!within(c,oldName)).map(c=>new Option(fullName(c),c)));
+  const parents=!editing&&currentCategory?completePaths([...categories,currentCategory]):categories;
+  parent.replaceChildren(new Option('最上層',''),...parents.filter(c=>!editing||!within(c,oldName)).map(c=>new Option(fullName(c),c)));
   parent.value=(editing?parentOf(oldName):currentCategory)??'';
   $('category-submit').textContent=editing?'儲存':'新增';
   $('category-status').textContent='';
@@ -3090,7 +3095,7 @@ $('category-form').onsubmit=async event=>{
   if(!label||label.includes(divider)){
     $('category-status').textContent='請輸入有效的書櫃名稱。';return;
   }
-  if(parent&&(!categories.includes(parent)||(editing&&within(parent,old)))){
+  if(parent&&((!categories.includes(parent)&&(editing||!currentCategory||!within(currentCategory,parent)))||(editing&&within(parent,old)))){
     $('category-status').textContent='請選擇其他位置。';return;
   }
   const name=parent?parent+divider+label:label;
@@ -3105,7 +3110,7 @@ $('category-form').onsubmit=async event=>{
     return;
   }
   const renameKey=key=>editing&&within(key,old)?name+key.slice(old.length):key;
-  const next=editing?categories.map(renameKey):[...categories,name];
+  const next=editing?categories.map(renameKey):completePaths([...categories,name]);
   if(next.some(c=>c.length>4096)){$('category-status').textContent='書櫃路徑太長。';return;}
   const members=editing?books.filter(b=>within(b.category,old)):[];
   changingShelf=true;
@@ -3348,15 +3353,21 @@ storedBooks().then(stored => {
   setupBackup().then(()=>{if(updated)queueBackup();});
 }).catch(() => { $('status').textContent = '此瀏覽器目前無法存取本地書庫，仍可開啟試讀。'; });
 
-if(window.location?.hash==='#onedrive'||(setting('hill-drive-owner','')&&setting('hill-drive-owner','')!=='paused'&&!window.location?.hash)){
-  $('od').hidden=false;
+if(window.location?.protocol==='https:'&&window.location.hash!=='#quark-trial'){
+  $('od-more').hidden=false;
+  $('od-backup').append($('backup-open'));
+  $('od-more').onclick=()=>$('od-menu').showModal();
+  $('od-menu').addEventListener('click',e=>{
+    if(e.target.closest('button')&&!e.target.closest('[data-close]'))$('od-menu').close();
+  },true);
+  $('od-state').textContent='連接中';
   function driveScript(src,ready){
     const script=document.createElement('script');
     script.src=src;script.onload=ready;
-    script.onerror=()=>{$('od-msg').textContent='載入失敗，請重新整理。';};
+    script.onerror=()=>{$('od-state').textContent='連接失敗';$('od-msg').textContent='載入失敗，請重新整理。';};
     document.head.append(script);
   }
-  driveScript('msal-4.30.0.min.js',()=>driveScript('drive-trial.js?v=aab55e8cf8',()=>{}));
+  driveScript('msal-4.30.0.min.js',()=>driveScript('drive-trial.js?v=32552bdab3',()=>{}));
 }
 </script>
 </body></html>
