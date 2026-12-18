@@ -506,9 +506,6 @@ dialog #dev-sprig[data-dock="row"]{height:36px;width:39px}
 #dev-panel :is(p,small){font:14px/1.7 var(--sans);color:var(--muted);overflow-wrap:anywhere}
 #dev-panel #dev-message{color:var(--petal);margin:8px 0}
 #dev-panel .dev-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px}
-#dev-panel .dev-choice{display:flex;gap:0;border:1px solid var(--rule);border-radius:4px;margin-bottom:16px}
-#dev-panel .dev-choice button{flex:1;background:none;color:inherit;font:16px var(--serif);padding:9px;border:0}
-#dev-panel .dev-choice button[aria-pressed=true]{background:var(--hover);color:var(--petal);box-shadow:inset 0 -2px var(--petal)}
 </style>
 <button id="dev-sprig" type="button" aria-label="雪中山茶 · 開發者模式" aria-haspopup="dialog" aria-controls="dev-panel" aria-keyshortcuts="Alt+Shift+D">
  <svg viewBox="0 0 64 52" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -528,9 +525,8 @@ dialog #dev-sprig[data-dock="row"]{height:36px;width:39px}
   <h2 id="dev-title">開發者模式</h2>
   <label id="dev-gate">密碼<input id="dev-key" type="password" required maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
   <section id="dev-work" hidden>
-   <div class="dev-choice" role="group" aria-label="開發方式"><button type="button" id="dev-change" aria-pressed="true">修改工具</button><button type="button" id="dev-add" aria-pressed="false">新增工具</button></div>
    <p id="dev-view"></p>
-   <label>需求<textarea id="dev-request" maxlength="1000" rows="4" placeholder="想改哪裡？希望操作後看到什麼效果？"></textarea></label>
+   <label>需求<textarea id="dev-request" maxlength="1000" rows="4" placeholder="想讓書房怎麼變？請描述希望實現的效果。"></textarea></label>
    <details id="dev-project"><summary>網站專案</summary>
     <label>Mac 短使用者名稱或專案完整路徑<input id="dev-dir" spellcheck="false" autocapitalize="none" placeholder="例如 mei 或 /…/camellia-hill"></label>
     <small id="dev-target"></small>
@@ -4894,7 +4890,7 @@ function setupWorkshop(){
   const sprig=$('dev-sprig'),panel=$('dev-panel'),key=$('dev-key'),form=$('dev-form');
   const work=$('dev-work'),request=$('dev-request'),dir=$('dev-dir'),action=$('dev-action'),msg=$('dev-message');
   const stages={'studio':'編輯與排版','chapter-panel':'目錄','fn-panel':'註釋','ai-panel':'AI 排版','od-menu':'OneDrive','book-info':'書籍資料','manage':'書櫃管理','bin':'回收站','category-dialog':'編輯書櫃','backup-panel':'備份與還原','import-dialog':'匯入書籍'};
-  let stack=[],epoch=0,preset='',view='',add=false;
+  let stack=[],epoch=0,preset='',view='';
   const current=()=>stack.filter(x=>x.open&&x!==panel).at(-1);
   function dock(){
     if(panel.open)return;
@@ -4923,11 +4919,6 @@ function setupWorkshop(){
   window.addEventListener('resize',dock);
   window.addEventListener('scroll',()=>{if(!current())dock()},{passive:true});
   dock();
-  function choose(next){
-    add=next;
-    $('dev-change').setAttribute('aria-pressed',String(!add));$('dev-add').setAttribute('aria-pressed',String(add));
-    request.placeholder=add?'想在哪裡新增什麼工具？':'想改哪裡？希望操作後看到什麼效果？';
-  }
   function project(){
     const value=dir.value.trim().replace(/\/+$/,'');
     const path=/^[A-Za-z0-9_][\w.-]*$/.test(value)?'/Users/'+value+preset:value;
@@ -4941,7 +4932,7 @@ function setupWorkshop(){
     $('dev-view').textContent=$('dev-target').textContent='';
     work.hidden=true;$('dev-gate').hidden=false;key.disabled=false;
     request.required=dir.required=false;action.disabled=false;action.textContent='開啟';
-    $('dev-close').textContent='取消';choose(false);
+    $('dev-close').textContent='取消';
   }
   function openWorkshop(){
     if(panel.open)return;
@@ -4962,7 +4953,6 @@ function setupWorkshop(){
       event.preventDefault();event.stopImmediatePropagation();openWorkshop();
     }
   },true);
-  $('dev-add').onclick=()=>choose(true);$('dev-change').onclick=()=>choose(false);
   async function unlock(){
     const token=epoch;
     if(!window.crypto?.subtle){msg.textContent='請使用 HTTPS 開啟書房。';return}
@@ -4996,7 +4986,7 @@ function setupWorkshop(){
     if(!goal){msg.textContent='請填寫需求。';request.focus();return}
     const task=[
       '海榴書房 · 網站開發。以命令列直接實作並測試，不操作使用者的瀏覽器。實際專案為 ttthinker/camellia-hill，網站 https://ttthinker.github.io/camellia-hill/ 。',
-      '操作位置：'+view,'任務：'+(add?'新增工具':'修改工具')+'。'+goal,
+      '操作位置：'+view,'需求：'+goal,'先檢查現有功能，再依需求修改或新增工具，避免重複功能。',
       '先確認工作目錄、Git 遠端與 main，讀取專案指引，檢查最新提交與未提交變更。目錄或遠端不符即停止；不覆蓋他人修改。網站主程式為 index.html，OneDrive 同步為 cloud-library.js（若改動請更新載入版本）。',
       '沿用繁體介面、山茶線描與日夜配色，兼顧桌面和手機。僅實作本次需求。不得接觸私人藏書、OneDrive 個人資料、備份或憑據。用合成資料驗證，注意舊版相容及相關功能回歸。',
       '遵守專案發佈指引，使用本機既有 Git 授權。測試通過後僅提交必要網站檔案至上述儲存庫 main，禁止強推，核對 GitHub Pages 回應。無授權時保留本機成果，說明缺少的權限，不索取聊天令牌。回報變更、測試、上線狀態及限制。'
