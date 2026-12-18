@@ -2106,40 +2106,83 @@ function fitJoins(pages,edit){
   }
   return pages;
 }
-// Refine only the visible sheet. Do not pull a new paragraph, heading,
-// contents entry or explicitly placed text across a page boundary.
+// Measure across ordinary paragraph boundaries, without changing the manuscript.
+// Probe a growing prefix so the work is proportional to the visible space.
 function fillContinuation(pages,index,edit,text,marks,breaks,joins){
   const start=pages[index],end=pages[index+1];
-  if(end==null||breaks.includes(end)||joins.some(([l,r])=>l<=end&&end<=r))return;
-  const row=paragraph(text,end);
-  if(row===end||text[end]==='\n'||marks?.[row]||/^#{1,3}\s/.test(text.slice(row,row+4)))return;
-  const stop=text.indexOf('\n',end),lineEnd=stop<0?text.length:stop;
-  if(text.slice(row,lineEnd).includes('\t'))return;
-  const next=pages[index+2]??text.length;
-  const limit=Math.min(lineEnd,next,end+64);
-  if(limit<=end||!measureJoin(edit,start,end+1,true))return;
-  let to=largestJoin(edit,start,limit,end);
-  if(to<lineEnd){
-    if(lineEnd-to<=5){
-      const rest=text.slice(to,lineEnd).trim().replace(/[。，！？；：）」』】》〉]+$/u,'');
-      if(/^[\u3400-\u9fff]{1,2}$/u.test(rest))to=Math.max(end,to-(3-rest.length));
+  if(end==null||end>=text.length)return;
+  let ceiling=text.length;
+  for(const at of breaks)if(at>=end){ceiling=Math.min(ceiling,at);break}
+  for(const [a,b] of joins){
+    if(b<end)continue;
+    if(a<=end)return;
+    ceiling=Math.min(ceiling,a);break;
+  }
+  if(ceiling<=end)return;
+  // Do not pull a heading, directory entry or a row of a table onto this page.
+  let row=paragraph(text,end);
+  function protectRows(limit){
+    while(row<limit){
+      const mark=marks?.[row];
+      const stop=text.indexOf('\n',row);
+      const after=stop<0?text.length:stop+1;
+      if(mark?.level||mark?.target!=null||mark?.section||/^#{1,3}[ \t　]/.test(text.slice(row,row+4))||
+         text.slice(row,after).includes('\t')){
+        ceiling=Math.min(ceiling,row);break;
+      }
+      row=after;
     }
-    // Never strand a closing mark or opening bracket, or split a Latin word.
-    while(to>end&&(/[，。、；：？！）」』】》〉…,.!?;:]/.test(text[to])||/[（「『【《〈]/.test(text[to-1])))to--;
+    return Math.min(limit,ceiling);
+  }
+  let first=end;
+  while(first<ceiling&&/\s/.test(text[first]))first++;
+  if(first>=ceiling)return;
+  const one=first+(text.codePointAt(first)>65535?2:1);
+  if(protectRows(one)<one||measureJoin(edit,start,one,true)!==true)return;
+  let high=protectRows(Math.min(ceiling,first+32)),to=end;
+  while(high>end){
+    // A probe that ends inside a grapheme must not become an actual page cut.
+    if(high<ceiling&&measureJoin(edit,start,high,true)===true){
+      high=protectRows(Math.min(ceiling,end+2*(high-end)));
+      continue;
+    }
+    to=largestJoin(edit,start,high,end);
+    break;
+  }
+  if(to<=end)return;
+  // A short paragraph may move in full. Do not start a new long paragraph
+  // with just a few characters, or leave one or two characters overleaf.
+  if(to<ceiling&&text[to-1]!=='\n'&&text[to]!=='\n'){
+    const para=paragraph(text,to),floor=Math.max(end,para);
+    const rest=text.slice(to,Math.min(ceiling,to+8)).split('\n')[0].trimEnd();
+    const tail=rest.replace(/[。，！？；：）」』】》〉]+$/u,'');
+    if(/^[\u3400-\u9fff]{1,2}$/u.test(tail)&&/^[\u3400-\u9fff]{2}$/u.test(text.slice(to-2,to)))
+      to=Math.max(floor,to-(3-tail.length));
     if(/[a-zA-Z]/.test(text[to-1])&&/[a-zA-Z]/.test(text[to])){
-      while(to>end&&/[a-zA-Z'’-]/.test(text[to-1]))to--;
+      while(to>floor&&/[a-zA-Z'’-]/.test(text[to-1]))to--;
     }
+    while(to>floor&&(/[，。、；：？！）」』】》〉…,.!?;:]/.test(text[to])||/[（「『【《〈]/.test(text[to-1])))to--;
+    if(/[,，]/.test(text[to-1])&&to>floor+1&&/[\u3400-\u9fff]/.test(text[to-2]))to-=2;
+    if(para>=end&&text.slice(para,to).trim().length<6)to=para;
   }
   if(to<=end||!text.slice(end,to).trim())return;
-  if(to<lineEnd&&/[,，]/.test(text[to-1])&&to>end+1&&/[\u3400-\u9fff]/.test(text[to-2]))to-=2;
-  if(to<=end||!measureJoin(edit,start,to,true))return;
-  if(!text.slice(to,next).trim())pages.splice(index+1,1);
-  else pages[index+1]=to;
+  while(to<ceiling&&text[to]==='\n')to++;
+  if(!measureJoin(edit,start,to,true))return;
+  // A compact page may swallow several estimated cuts. Keep the first real
+  // boundary at or after the fitted position, including manual page breaks.
+  let after=index+1;
+  while(after<pages.length&&pages[after]<=to)after++;
+  const next=pages[after]??text.length;
+  if(next<=ceiling&&!text.slice(to,next).trim()){
+    to=next;
+    if(after<pages.length)after++;
+  }
+  pages.splice(index+1,after-index-1,...(to<text.length?[to]:[]));
 }
 function fitVisiblePage(pages,index,edit,anchor){
   if(!page.clientWidth||!page.clientHeight||!page.appendChild)return index;
-  const phone=phoneLayout(),english=isEnglish(edit?readStyle():look);
-  if(!phone&&english)return index;
+  const phone=phoneLayout(),verse=isVerse(edit?readStyle():look);
+  if(!phone&&verse)return index;
   const text=edit?draftText:readerTypeset,marks=edit?draftNav:readerMarks;
   const breaks=(edit?manualCuts:(readerView||currentBook).pageBreaks)||[];
   const joins=(edit?joinedPages:(readerView||currentBook).pageJoins)||[];
@@ -2147,7 +2190,7 @@ function fitVisiblePage(pages,index,edit,anchor){
     const start=pages[index],end=pages[index+1]??text.length;
     if(end<=start)break;
     if(!phone||measureJoin(edit,start,end,true)!==false){
-      if(!english)fillContinuation(pages,index,edit,text,marks,breaks,joins);
+      if(!verse)fillContinuation(pages,index,edit,text,marks,breaks,joins);
       break;
     }
     let split=largestJoin(edit,start,end);
