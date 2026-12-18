@@ -417,6 +417,10 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
 #od-menu .od-options [hidden]{display:none}
 #od-menu #od-msg{max-height:25vh;overflow:auto}
 #od-local select{width:100%;min-width:0;color:var(--ink);background:var(--paper);padding:10px;border:1px solid var(--line);border-radius:4px;font:inherit}
+#od-choice p{overflow-wrap:anywhere;line-height:1.8}
+#od-choice-book{font:600 17px var(--serif)}
+#od-choice-note{color:var(--muted);font-size:14px}
+#od-choice .dialog-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 #od-menu p,#od-local p{overflow-wrap:anywhere;color:var(--muted);font-size:14px;line-height:1.7}
 #od-menu .od-options button{display:block;text-align:left;width:100%;font:inherit;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;color:inherit}
 #od-menu .od-options button:hover{color:var(--green);text-decoration:underline}
@@ -434,10 +438,16 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
   <p>將正文、排版與進度存入本機書櫃，保留雲端原書。</p>
   <div class="dialog-actions"><button class="outline" data-close>取消</button><button id="od-copy" class="primary" disabled>取回本機</button></div>
  </dialog>
+ <dialog id="od-choice" aria-labelledby="od-choice-title" aria-describedby="od-choice-note">
+  <h2 id="od-choice-title">確認雲端版本</h2>
+  <p id="od-choice-book"></p>
+  <p id="od-choice-note"></p>
+  <div class="dialog-actions"><button id="od-later" class="outline" autofocus>稍後處理</button><button id="od-replace" class="primary">使用本機版覆寫</button></div>
+ </dialog>
  <dialog id="od-menu" aria-labelledby="od-menu-title">
   <h2 id="od-menu-title">OneDrive</h2><p id="od-user"></p>
   <p id="od-msg" role="status"></p>
-  <div class="od-options"><button id="od-login" hidden>登入 Microsoft</button><div id="od-tools" hidden><button id="od-choose">取回本機</button><button id="od-auto">啟用自動備份</button><button id="od-add">從檔案新增雲端書</button><button id="od-refresh">重新整理</button><button id="od-out">中斷連線</button></div><div id="od-backup"></div></div>
+  <div class="od-options"><button id="od-login" hidden>登入 Microsoft</button><div id="od-tools" hidden><button id="od-resolve" hidden>處理版本衝突</button><button id="od-choose">取回本機</button><button id="od-auto">啟用自動備份</button><button id="od-add">從檔案新增雲端書</button><button id="od-refresh">重新整理</button><button id="od-out">中斷連線</button></div><div id="od-backup"></div></div>
   <div class="dialog-actions"><button class="outline" data-close>關閉</button></div>
  </dialog>
  <section id="quark-trial" hidden aria-label="夸克網盤試用">
@@ -3367,7 +3377,7 @@ if(window.location?.protocol==='https:'&&window.location.hash!=='#quark-trial'){
     script.onerror=()=>{$('od-state').textContent='連接失敗';$('od-msg').textContent='載入失敗，請重新整理。';};
     document.head.append(script);
   }
-  driveScript('msal-4.30.0.min.js',()=>driveScript('drive-trial.js?v=32552bdab3',()=>{}));
+  driveScript('msal-4.30.0.min.js',()=>driveScript('drive-trial.js?v=47b0f393e4',()=>{}));
 }
 </script>
 </body></html>

@@ -24,8 +24,11 @@ driveTrial=(()=>{
   }
   let app,account,root,opened,busy=false,timer,queue=Promise.resolve(),pending=0;
   let phase='',lastProblem='',synced=false;
+  const unresolved=new Map(),shown=new Set(),choice=el('choice');
+  let selected=null;
   function paint(){
-    const status=(lastProblem||indexError)?'同步失敗':phase||(!account?'登入 OneDrive':!linked()?'已連線':synced?'已同步':'已連線');
+    el('resolve').hidden=!unresolved.size||!linked();
+    const status=phase||(unresolved.size&&linked()?'待確認':(lastProblem||indexError)?'同步失敗':!account?'登入 OneDrive':!linked()?'已連線':synced?'已同步':'已連線');
     el('state').textContent=status;
     el('more').dataset.state=(lastProblem||indexError)?'error':'normal';
     el('more').title=lastProblem||indexError||status;
@@ -35,7 +38,7 @@ driveTrial=(()=>{
     clearTimeout(noticeTimer);
     if(error)lastProblem=t;
     phase=t.startsWith('正在')?'同步中':'';
-    el('msg').textContent=t||lastProblem||indexError;
+    el('msg').textContent=[...new Set([t,lastProblem,indexError].filter(Boolean))].join(' ');
     paint();
     if(brief)noticeTimer=setTimeout(()=>message(''),4500);
   };
@@ -279,7 +282,7 @@ driveTrial=(()=>{
     account=root=null;
     el('user').textContent='';el('destination').textContent='';pick.replaceChildren();
     catalog={};catalogFile=null;dirty.clear();indexError=lastProblem='';synced=false;
-    remote.clear();clearTimeout(backupTimer);
+    remote.clear();unresolved.clear();shown.clear();clearTimeout(backupTimer);
     renderLibrary();
     el('tools').hidden=el('out').hidden=true;
     el('login').hidden=false;
@@ -300,36 +303,96 @@ driveTrial=(()=>{
   }
   async function reconcile(file,book,pos,hash){
     const {data,tag}=await read(file.id);
-    if(!tag||data?.format!=='camellia-hill-v2'||data.books?.length!==1||
-      JSON.stringify(data.books[0])!==JSON.stringify(book)||data.progress?.[book.id]!==pos)return false;
+    if(data?.format!=='camellia-hill-v2'||data.books?.length!==1||data.books[0]?.id!==book.id||!tag)throw failure('無法確認雲端書檔身分，未覆寫。');
+    file.eTag=tag;
+    if(JSON.stringify(data.books[0])!==JSON.stringify(book)||data.progress?.[book.id]!==pos)return false;
     mark(book.id,{owner:identity(),file:file.id,tag,hash,pos});
     return true;
   }
+  function edition(source,defaults){
+    const book={...source,id:cloudID(source),layout:layoutOf(source.layout||defaults)};
+    if(isSample(source)&&book.edited===undefined)book.edited=displayText(source);
+    return book;
+  }
+  function noteConflict(book,hash,file){
+    const id=book.id,owner=identity(),tag=file?.eTag||'',fileID=file?.id||'';
+    const key=JSON.stringify([owner,id,hash,fileID,tag]);
+    unresolved.set(id,{owner,id,hash,fileID,tag,key,title:titleOf(book)});
+  }
+  function ask(force=false){
+    if(!allowed()||choice.open||currentBook||document.querySelector('dialog[open]'))return;
+    const c=Array.from(unresolved.values()).find(x=>force||!shown.has(x.key));
+    if(!c)return;
+    selected=c;shown.add(c.key);
+    el('choice-book').textContent='《'+c.title+'》';
+    el('choice-note').textContent=c.fileID?
+      '將以本機已儲存的正文、排版及閱讀進度，覆寫 '+account.username+' 的 OneDrive 版本。稍後處理會保留兩邊的版本。':
+      '在 '+account.username+' 的 OneDrive 找不到這本書。要用本機版重新建立雲端書檔嗎？';
+    el('replace').textContent=c.fileID?'使用本機版覆寫':'重新備份';
+    choice.showModal();
+  }
+  el('resolve').onclick=()=>ask(true);
+  el('later').onclick=()=>{choice.close();selected=null;};
+  choice.oncancel=()=>{selected=null;};
+  el('replace').onclick=()=>action(async()=>{
+    const c=selected;
+    selected=null;choice.close();
+    if(!c||!allowed()||identity()!==c.owner)throw failure('帳戶已變更，未覆寫。');
+    clearTimeout(backupTimer);
+    lastProblem='';message('正在核對《'+c.title+'》…');
+    const source=(await storedBooks()).find(b=>!b.removedSample&&!b.deletedAt&&cloudID(b)===c.id);
+    const book=source&&edition(source,setting('hill-layout',defaultLayout));
+    const pos=source&&(setting('jj-progress',progress)[source.id]||0);
+    if(!book||await digest(book)!==c.hash){
+      schedule(50);throw failure('本機版本已變更，請重新確認。');
+    }
+    await list();
+    const file=remote.get(c.id)?.f;
+    if((file?.id||'')!==c.fileID||(file&&(!c.tag||(await api(item(file.id)+'?$select=eTag')).eTag!==c.tag))){
+      schedule(50);throw failure('雲端版本已變更，請重新確認。');
+    }
+    if(!allowed()||identity()!==c.owner)throw failure('帳戶已變更，未覆寫。');
+    const data=archive(book,pos);
+    if(new Blob([JSON.stringify(data)]).size>100000000)throw failure('書檔超過線上閱讀大小限制。');
+    message('正在儲存《'+c.title+'》…');
+    let saved;
+    if(file){
+      await upload(item(file.id)+'/content',data,{'If-Match':c.tag});
+      saved={id:file.id,eTag:await verify(file,data)};
+    }else saved=await add(book,pos);
+    mark(c.id,{owner:c.owner,file:saved.id,tag:saved.eTag,hash:c.hash,pos});
+    unresolved.delete(c.id);
+    indexBook(book);await writeCatalog();await list();
+    lastProblem='';synced=false;
+    message('《'+c.title+'》已用本機版備份並核對。',true);
+    schedule(1100);
+  });
   async function backup(){
     const all=await storedBooks();
     const active=all.filter(b=>!b.deletedAt&&!b.removedSample);
-    if(!active.length){synced=true;message('');return;}
+    unresolved.clear();
+    if(!active.length){synced=true;lastProblem='';message('');return;}
     let count=0,conflicts=0,failed=0;
     const errors=new Set();
     const positions=setting('jj-progress',progress),defaults=setting('hill-layout',defaultLayout);
     for(const b of active){
       if(!allowed())return;
       const id=cloudID(b),pos=positions[b.id]||0;
-      const book={...b,id,layout:layoutOf(b.layout||defaults)};
-      if(isSample(b)&&book.edited===undefined)book.edited=displayText(b);
+      const book=edition(b,defaults);
       let stage='整理本機書檔';
       try{
         const hash=await digest(book);
         const old=stateOf(id),file=remote.get(id)?.f;
+        const conflict=()=>{conflicts++;noteConflict(book,hash,file);};
         if(old?.hash===hash&&old.pos===pos&&old.owner===identity()){
           if(file&&!catalog[id]&&file.id===old.file&&file.eTag===old.tag)indexBook(book);
-          if(!file)conflicts++;
+          if(!file)conflict();
           continue;
         }
-        if(!file&&old?.owner===identity()){conflicts++;continue;}
+        if(!file&&old?.owner===identity()){conflict();continue;}
         stage='核對既有雲端書檔';
         if(file&&(!old?.tag||old.owner!==identity()||old.file!==file.id)){
-          if(await reconcile(file,book,pos,hash)){indexBook(book);count++;}else conflicts++;
+          if(await reconcile(file,book,pos,hash)){indexBook(book);count++;}else conflict();
           continue;
         }
         if(!allowed())return;
@@ -341,7 +404,7 @@ driveTrial=(()=>{
           const info=await api(item(file.id)+'?$select=eTag');
           if(info.eTag!==old.tag){
             stage='核對雲端版本';
-            if(await reconcile(file,book,pos,hash)){indexBook(book);count++;}else conflicts++;
+            if(await reconcile(file,book,pos,hash)){indexBook(book);count++;}else conflict();
             continue;
           }
           if(!allowed())return;
@@ -377,15 +440,16 @@ driveTrial=(()=>{
     if(failed||conflicts)message((count?'已備份 '+count+' 本。':'')+(conflicts?conflicts+' 本雲端版本有變動，未覆寫。':'')+(failed?failed+' 本未完成備份。'+[...errors].join(' '):''),false,true);
     else if(count)message('已備份並核對 '+count+' 本藏書。',true);
     else message('');
+    if(conflicts)ask();
   }
   el('auto').onclick=()=>{
     if(busy||!identity())return;
     if(linked()){
-      save(ownerKey,'paused');clearTimeout(backupTimer);message('已暫停自動備份。',true);
+      save(ownerKey,'paused');unresolved.clear();lastProblem='';clearTimeout(backupTimer);message('已暫停自動備份。',true);
     }else if(confirm('將本機藏書、排版與進度自動備份到 '+account.username+'？')){
       save(ownerKey,identity());schedule(0);
     }
-    syncLabel();
+    syncLabel();paint();
   };
   const local=el('local'),pick=el('pick'),copy=el('copy');
   function retrieve(id=''){
@@ -414,6 +478,7 @@ driveTrial=(()=>{
     categories=completePaths([...categories,restored.category]);
     save('jj-categories',categories);
     progress[restored.id]=pos;save('jj-progress',progress);
+    unresolved.delete(id);
     mark(id,{owner:identity(),file,tag,hash:await digest({...restored,id}),pos});
     renderLibrary();queueBackup();
     message('《'+titleOf(book)+'》已取回本機。',true);
