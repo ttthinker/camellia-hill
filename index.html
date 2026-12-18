@@ -478,6 +478,69 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.45" aria-hidden="true"><path d="M6.4 18.4a4.6 4.6 0 0 1-.7-9.1 6.65 6.65 0 0 1 12.8.9 4.12 4.12 0 0 1-.5 8.2Z"/></svg>
  <span id="od-state" aria-live="polite">登入 OneDrive</span>
 </button></footer>
+<style>
+/* One small, ink-drawn camellia. On narrow pages it sits in the title row. */
+#dev-sprig,dialog #dev-sprig,#studio .tools #dev-sprig{display:inline-grid;place-items:center;flex:none;box-sizing:border-box;width:46px;height:44px;margin:0;padding:0;border:0;background:none;color:var(--green);opacity:.73;cursor:pointer;line-height:1;border-radius:4px;touch-action:manipulation}
+#dev-sprig svg{width:100%;height:100%;overflow:visible}
+#dev-sprig:hover,#dev-sprig:focus-visible,dialog #dev-sprig:is(:hover,:focus-visible){opacity:1}
+#dev-sprig:focus-visible{outline:1px solid var(--petal);outline-offset:2px}
+#dev-sprig .bloom{color:var(--petal)}
+#dev-sprig .snow{stroke:var(--muted);opacity:.68}
+#dev-sprig[data-dock="corner"]{position:fixed;z-index:6;right:max(9px,env(safe-area-inset-right));bottom:max(9px,env(safe-area-inset-bottom));width:58px;height:52px}
+dialog #dev-sprig[data-dock="title"]{float:right;margin:-6px -4px 0 6px}
+dialog #dev-sprig[data-dock="row"]{height:36px;width:39px}
+@media(max-width:430px){
+ #studio .tools #dev-sprig,#chapter-panel #dev-sprig[data-dock="row"],.bar #dev-sprig[data-dock="bar"]{width:33px;height:38px}
+ #chapter-panel:has(#dev-sprig) .index-head{gap:6px}
+ #chapter-panel:has(#dev-sprig) #chapter-label{font-size:18px;letter-spacing:.05em}
+}
+#dev-panel{width:min(434px,92vw);max-height:88dvh;overflow:auto;padding:clamp(18px,4vw,26px);background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:7px;box-shadow:0 16px 56px #16282726}
+#dev-panel::backdrop{background:#0d202a8f}
+#dev-panel h2{font:400 22px/1.5 var(--title);letter-spacing:.12em;margin:0 0 18px;padding-bottom:11px;border-bottom:1px solid var(--rule)}
+#dev-panel h2:before{content:"";display:inline-block;width:23px;height:23px;background:var(--petal);mask:var(--flower) center/contain no-repeat;vertical-align:-3px;margin-right:10px}
+#dev-panel :is(label,summary){font:16px/1.6 var(--serif);display:block}
+#dev-panel summary{cursor:pointer;display:list-item;color:var(--muted);font-size:14px}
+#dev-panel :is(input,textarea){box-sizing:border-box;width:100%;border:1px solid var(--rule);border-radius:4px;background:var(--field);color:var(--ink);padding:9px 11px;font:16px/1.6 var(--serif);margin:6px 0 10px}
+#dev-panel textarea{min-height:112px;resize:vertical}
+#dev-panel :is(input,textarea):focus{outline:1px solid var(--mark)}
+#dev-panel :is(p,small){font:14px/1.7 var(--sans);color:var(--muted);overflow-wrap:anywhere}
+#dev-panel #dev-message{color:var(--petal);margin:8px 0}
+#dev-panel .dev-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px}
+#dev-panel .dev-choice{display:flex;gap:0;border:1px solid var(--rule);border-radius:4px;margin-bottom:16px}
+#dev-panel .dev-choice button{flex:1;background:none;color:inherit;font:16px var(--serif);padding:9px;border:0}
+#dev-panel .dev-choice button[aria-pressed=true]{background:var(--hover);color:var(--petal);box-shadow:inset 0 -2px var(--petal)}
+</style>
+<button id="dev-sprig" type="button" aria-label="雪中山茶 · 開發者模式" aria-haspopup="dialog" aria-controls="dev-panel" aria-keyshortcuts="Alt+Shift+D">
+ <svg viewBox="0 0 64 52" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M59 48Q41 44 30 31L24 27M43 41Q46 31 43 20M35 36Q26 40 16 38"/>
+  <path fill="currentColor" fill-opacity=".1" d="M44 29Q31 19 43 6Q51 18 44 29ZM45 35Q46 22 61 21Q57 35 45 35ZM30 37Q16 30 5 42Q20 46 30 37Z"/>
+  <path stroke-width="1" d="M44 28L42 14M46 34L56 26M28 38L12 41"/>
+  <g class="bloom" transform="rotate(-21 23 21)">
+   <path fill="var(--paper)" d="M10 18Q7 10 18 10Q26 1 31 12Q41 15 35 24Q33 34 24 31Q13 35 12 26Q5 24 10 18Z"/>
+   <path d="M10 18Q17 13 24 20Q32 21 31 12M12 26Q14 21 21 24Q29 29 34 22M18 10Q17 15 22 16Q28 13 29 20M21 24Q16 16 28 20Q27 25 23 23M24 31Q20 28 20 25"/>
+   <circle cx="23" cy="21" r="1.4" fill="currentColor"/>
+  </g>
+  <path class="snow" stroke-width="2.3" stroke-dasharray=".3 1" d="M9 7h.1M34 4h.1M53 12h.1M5 30h.1M36 46h.1"/>
+ </svg>
+</button>
+<dialog id="dev-panel" aria-labelledby="dev-title">
+ <form id="dev-form" autocomplete="off">
+  <h2 id="dev-title">開發者模式</h2>
+  <label id="dev-gate">密碼<input id="dev-key" type="password" required maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+  <section id="dev-work" hidden>
+   <div class="dev-choice" role="group" aria-label="開發方式"><button type="button" id="dev-change" aria-pressed="true">修改工具</button><button type="button" id="dev-add" aria-pressed="false">新增工具</button></div>
+   <p id="dev-view"></p>
+   <label>需求<textarea id="dev-request" maxlength="1000" rows="4" placeholder="想改哪裡？希望操作後看到什麼效果？"></textarea></label>
+   <details id="dev-project"><summary>網站專案</summary>
+    <label>Mac 短使用者名稱或專案完整路徑<input id="dev-dir" spellcheck="false" autocapitalize="none" placeholder="例如 mei 或 /…/camellia-hill"></label>
+    <small id="dev-target"></small>
+   </details>
+   <p>只傳送網站需求與介面資訊。程式修改及發佈使用本機 Codex 的專案權限。</p>
+  </section>
+  <p id="dev-message" role="status"></p>
+  <div class="dev-actions"><button id="dev-close" type="button" class="quiet">取消</button><button id="dev-action" class="primary" type="submit">開啟</button></div>
+ </form>
+</dialog>
 <dialog id="backup-panel" aria-labelledby="backup-title">
   <h2 id="backup-title">備份與還原</h2>
   <p>請建立或選取名為「海榴書房」的專用資料夾。授權後，匯入書籍或返回書架時，網站會自動將備份寫入這個資料夾。</p>
@@ -4572,7 +4635,7 @@ function resizeText(amount){
   studio.oninput({target:control});
 }
 document.addEventListener('keydown', event => {
-  if (!currentBook || studio.open || fnDialog.open || indexPanel.open || event.altKey || event.ctrlKey || event.metaKey) return;
+  if ($('dev-panel')?.open || !currentBook || studio.open || fnDialog.open || indexPanel.open || event.altKey || event.ctrlKey || event.metaKey) return;
   const directions = isVertical(look)?{ArrowLeft:1, PageDown:1, ArrowRight:-1, PageUp:-1}:{ArrowLeft:-1, PageDown:1, ArrowRight:1, PageUp:-1};
   if (directions[event.key]) {
     event.preventDefault();
@@ -4814,7 +4877,7 @@ if(cloudMode){
 
   $('od-more').onclick=()=>$('od-menu').showModal();
   $('od-menu').addEventListener('click',e=>{
-    if(e.target.closest('button')&&!e.target.closest('[data-close]'))$('od-menu').close();
+    if(!e.target.closest('#dev-sprig')&&e.target.closest('button')&&!e.target.closest('[data-close]'))$('od-menu').close();
   },true);
   $('od-state').textContent='連接中';
   function driveScript(src,ready){
@@ -4825,5 +4888,125 @@ if(cloudMode){
   }
   driveScript('msal-4.30.0.min.js',()=>driveScript('cloud-library.js?v=79eb65a9dc',()=>{}));
 }
+// This is a local launcher, not a server privilege. Never handle git credentials here.
+function setupWorkshop(){
+  if(typeof MutationObserver==='undefined'||!$('dev-sprig'))return;
+  const sprig=$('dev-sprig'),panel=$('dev-panel'),key=$('dev-key'),form=$('dev-form');
+  const work=$('dev-work'),request=$('dev-request'),dir=$('dev-dir'),action=$('dev-action'),msg=$('dev-message');
+  const stages={'studio':'編輯與排版','chapter-panel':'目錄','fn-panel':'註釋','ai-panel':'AI 排版','od-menu':'OneDrive','book-info':'書籍資料','manage':'書櫃管理','bin':'回收站','category-dialog':'編輯書櫃','backup-panel':'備份與還原','import-dialog':'匯入書籍'};
+  let stack=[],epoch=0,preset='',view='',add=false;
+  const current=()=>stack.filter(x=>x.open&&x!==panel).at(-1);
+  function dock(){
+    if(panel.open)return;
+    const active=current(),title=active?.querySelector('h2');
+    if(title){
+      const row=title.parentElement.matches('header,.tools');
+      sprig.dataset.dock=row?'row':'title';
+      if(row&&title.nextElementSibling!==sprig)title.after(sprig);
+      if(!row&&title.previousElementSibling!==sprig)title.before(sprig);
+    }else{
+      const reading=!$('reader').hidden;
+      const bar=window.innerWidth<1380&&(reading||window.scrollY<60);
+      sprig.dataset.dock=bar?'bar':'corner';
+      if(sprig.previousElementSibling!==$('home'))$('home').after(sprig);
+    }
+  }
+  const changes=new MutationObserver(records=>{
+    for(const {target} of records)if(target.tagName==='DIALOG'){
+      stack=stack.filter(d=>d!==target&&d.open);
+      if(target.open&&target!==panel)stack.push(target);
+    }
+    dock();
+  });
+  for(const d of document.querySelectorAll('dialog'))changes.observe(d,{attributes:true,attributeFilter:['open']});
+  changes.observe($('reader'),{attributes:true,attributeFilter:['hidden']});
+  window.addEventListener('resize',dock);
+  window.addEventListener('scroll',()=>{if(!current())dock()},{passive:true});
+  dock();
+  function choose(next){
+    add=next;
+    $('dev-change').setAttribute('aria-pressed',String(!add));$('dev-add').setAttribute('aria-pressed',String(add));
+    request.placeholder=add?'想在哪裡新增什麼工具？':'想改哪裡？希望操作後看到什麼效果？';
+  }
+  function project(){
+    const value=dir.value.trim().replace(/\/+$/,'');
+    const path=/^[A-Za-z0-9_][\w.-]*$/.test(value)?'/Users/'+value+preset:value;
+    if(!preset||!/^\/Users\/[\w][\w.-]*\/(?:[^/]+\/)*camellia-hill$/.test(path)||
+       /[\x00-\x1F]|\/(?:\.{1,2}|OneDrive[^/]*|\.git)(?:\/|$)/i.test(path))return '';
+    return path;
+  }
+  dir.oninput=()=>{$('dev-target').textContent=project()||'請指定獨立的 camellia-hill 網站專案。'};
+  function lock(){
+    epoch++;preset='';view='';msg.textContent='';key.value=request.value=dir.value='';
+    $('dev-view').textContent=$('dev-target').textContent='';
+    work.hidden=true;$('dev-gate').hidden=false;key.disabled=false;
+    request.required=dir.required=false;action.disabled=false;action.textContent='開啟';
+    $('dev-close').textContent='取消';choose(false);
+  }
+  function openWorkshop(){
+    if(panel.open)return;
+    lock();
+    const active=current();
+    const area=active?stages[active.id]||'對話框':!$('reader').hidden?'閱讀頁':currentCategory!=null?'書櫃':'書架';
+    const flow=active?.id==='studio'?$('flow').value:!$('reader').hidden?look?.flow:'';
+    view=area+(flow?' · '+flow:'')+' · '+(document.documentElement.classList.contains('night')?'黑夜':'日間')+' · '+window.innerWidth+' × '+window.innerHeight;
+    panel.showModal();key.focus();
+  }
+  sprig.onclick=e=>{e.stopPropagation();openWorkshop()};
+  $('dev-close').onclick=()=>{lock();panel.close()};
+  panel.addEventListener('cancel',lock);
+  panel.addEventListener('close',()=>{if(!panel.open){lock();dock()}});
+  window.addEventListener('pagehide',()=>{if(panel.open){lock();panel.close()}});
+  document.addEventListener('keydown',event=>{
+    if(!event.isComposing&&event.altKey&&event.shiftKey&&event.code==='KeyD'&&!event.repeat){
+      event.preventDefault();event.stopImmediatePropagation();openWorkshop();
+    }
+  },true);
+  $('dev-add').onclick=()=>choose(true);$('dev-change').onclick=()=>choose(false);
+  async function unlock(){
+    const token=epoch;
+    if(!window.crypto?.subtle){msg.textContent='請使用 HTTPS 開啟書房。';return}
+    action.disabled=true;
+    const input=new TextEncoder().encode(key.value);key.value='';
+    try{
+      const buf=Uint8Array.from(atob('DxKcfgMzMXSQf0svGS6vig2ePgZDqM+ozxEMZm8JZRF4rQgP2ghsVYh1b24NspKAUWl73EAo8iDWkW90hvvgvCEhdcZMiKTSJ+y/SXy417l5ID+kyl//f/iHSqWqAh/x'),c=>c.charCodeAt(0));
+      const base=await crypto.subtle.importKey('raw',input,'PBKDF2',false,['deriveKey']);
+      const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:buf.slice(0,16),iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(16,28)},k,buf.slice(28));
+      if(token!==epoch||!panel.open)return;
+      preset=new TextDecoder().decode(plain);
+      const local=String(setting('ai-onedrive-dir','')).match(/^\/Users\/([\w.-]+)\//)?.[1]||'';
+      dir.value=setting('hill-workshop-project',local);
+      dir.oninput();$('dev-project').open=!project();
+      $('dev-gate').hidden=key.disabled=true;
+      work.hidden=false;request.required=true;
+      $('dev-view').textContent=view;action.textContent='在 Codex 開啟';$('dev-close').textContent='關閉並上鎖';
+      request.focus();
+    }catch{
+      if(token===epoch){msg.textContent='密碼不符，請再試一次。';key.focus()}
+    }finally{input.fill(0);if(token===epoch)action.disabled=false}
+  }
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    if(!panel.open||action.disabled)return;
+    msg.textContent='';
+    if(!preset)return unlock();
+    const path=project(),goal=request.value.trim();
+    if(!path){$('dev-project').open=true;msg.textContent='請核對網站專案路徑。';dir.focus();return}
+    if(!goal){msg.textContent='請填寫需求。';request.focus();return}
+    const task=[
+      '海榴書房 · 網站開發。以命令列直接實作並測試，不操作使用者的瀏覽器。實際專案為 ttthinker/camellia-hill，網站 https://ttthinker.github.io/camellia-hill/ 。',
+      '操作位置：'+view,'任務：'+(add?'新增工具':'修改工具')+'。'+goal,
+      '先確認工作目錄、Git 遠端與 main，讀取專案指引，檢查最新提交與未提交變更。目錄或遠端不符即停止；不覆蓋他人修改。網站主程式為 index.html，OneDrive 同步為 cloud-library.js（若改動請更新載入版本）。',
+      '沿用繁體介面、山茶線描與日夜配色，兼顧桌面和手機。僅實作本次需求。不得接觸私人藏書、OneDrive 個人資料、備份或憑據。用合成資料驗證，注意舊版相容及相關功能回歸。',
+      '遵守專案發佈指引，使用本機既有 Git 授權。測試通過後僅提交必要網站檔案至上述儲存庫 main，禁止強推，核對 GitHub Pages 回應。無授權時保留本機成果，說明缺少的權限，不索取聊天令牌。回報變更、測試、上線狀態及限制。'
+    ].join('\n');
+    const url='codex://threads/new?prompt='+encodeURIComponent(task)+'&path='+encodeURIComponent(path);
+    save('hill-workshop-project',path);
+    msg.textContent='已請求開啟 Codex，請在專案中核對並送出。';
+    window.location.href=url;
+  };
+}
+setupWorkshop();
 </script>
 </body></html>
