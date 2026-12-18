@@ -5163,9 +5163,10 @@ function setupWorkshop(){
       const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(16,28)},k,buf.slice(28));
       if(token!==epoch||!panel.open)return;
       preset=new TextDecoder().decode(plain);
-      const local=String(setting('ai-onedrive-dir','')).match(/^\/Users\/([\w.-]+)\//)?.[1]||'';
-      dir.value=String(setting('hill-workshop-project',local)).replace(
+      const defaultProject='/Users/zhangyizhou/camellia-hill';
+      dir.value=String(setting('hill-workshop-project','')).trim().replace(
         /^(\/Users\/[\w.-]+)\/Documents\/Codex\/2026-12-17\/new-chat-5\/camellia-hill\/?$/,'$1/camellia-hill');
+      if(!dir.value||project()==='/Users/yzhouzhang/camellia-hill')dir.value=defaultProject;
       dir.oninput();$('dev-project').open=!project();
       $('dev-gate').hidden=key.disabled=true;
       work.hidden=false;request.required=true;
