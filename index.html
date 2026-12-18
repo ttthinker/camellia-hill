@@ -658,6 +658,54 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
  #studio select option:is(:hover,:focus-visible){background:var(--hover)}
  #studio select::picker-icon{color:var(--petal)}
 }
+/* Keep the reading surface steady as phone browser controls move. */
+@media(max-width:740px),(max-height:500px) and (pointer:coarse){
+ #reader,#studio,#chapter-panel{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+ body:has(#reader:not([hidden]))>header .bar{height:50px}
+ body:has(#reader:not([hidden]))>header .brand{font-size:17px}
+ #reader:not([hidden]){width:calc(100% - 20px);height:calc(100vh - 50px);height:calc(100svh - 50px);display:flex;flex-direction:column;min-height:300px;padding-bottom:env(safe-area-inset-bottom,0px)}
+ #reader .readbar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:3px 4px;flex:none;margin:4px 0 8px}
+ #reader .readbar button{font-size:14px;padding:5px 7px;min-height:40px;white-space:nowrap}
+ #reader #leave{grid-area:1/1;border:none}
+ #reader .chapter-tab{grid-area:1/2;justify-self:center}
+ #reader .chapter-tab #open-index{font-size:14px;padding:0 15px 0 20px;width:5.15em;height:40px;border-bottom:none}
+ #reader .chapter-tab svg{left:0}
+ #reader .size{grid-area:1/3;gap:3px}
+ #reader .size button{border:0;color:var(--green)}
+ #reader .size button+button:not(:first-child){padding-right:4px}
+ #reader .readbar #book-title{grid-area:2/1/3/-1;min-width:0;width:100%;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(16px,4.4vw,19px);line-height:1.4;letter-spacing:.04em;padding:0 4px}
+ #reader .readbar #book-title small{font-size:13px;line-height:1.5;overflow:hidden;text-overflow:ellipsis}
+ #reader #page{flex:1 1 0;min-height:0;height:auto;width:100%;border-radius:4px}
+ #reader .pagination{flex:none;width:100%;margin:0 auto;min-height:54px;padding:4px 0;gap:5px}
+ #reader .pagination button{min-height:44px;padding:6px 13px;font-size:15px;border:0}
+ #reader .pagination output{white-space:nowrap;font-variant-numeric:tabular-nums}
+ #reader:after{display:none}
+ #reader #od-sync{position:absolute;inset:0 0 auto;z-index:1;background:var(--paper)}
+ #studio select,#studio input:not([type=range]),#index-sizes select{font-size:16px}
+ #studio #manuscript{min-height:110px;font-size:max(16px,var(--sheet-size,17px))!important}
+ #studio #desk{gap:8px;grid-template-rows:minmax(0,34%) minmax(0,1fr)}
+ #studio #options .sheet-tools{gap:5px}
+ #studio #options .sheet-tools button{min-height:36px;padding:5px 8px;font-size:14px}
+ #studio #options #sheet-no{width:4em;min-width:0}
+}
+@media(max-width:360px){
+ #reader .readbar button{font-size:13px;padding:4px}
+ #reader .size{gap:0}
+ #reader .readbar{column-gap:0}
+}
+@media(max-height:500px) and (orientation:landscape) and (pointer:coarse){
+ body:has(#reader:not([hidden]))>header{display:none}
+ #reader:not([hidden]){height:100svh;min-height:240px}
+ #reader .readbar{grid-template-columns:auto minmax(0,1fr) auto auto;margin:0}
+ #reader .readbar #book-title{grid-area:1/2;font-size:15px}
+ #reader .readbar #book-title small{display:none}
+ #reader .chapter-tab{grid-area:1/3}
+ #reader .size{grid-area:1/4}
+ #reader .pagination{min-height:44px;padding:0}
+ #studio #desk{grid-template-columns:minmax(270px,48%) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+ #studio #proof{grid-column:2;grid-row:1}
+ #studio #options{grid-column:1;grid-row:1}
+}
 </style>
 <dialog id="chapter-panel" aria-labelledby="chapter-label">
   <header class="index-head">
@@ -1407,7 +1455,7 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=
       if(preview)draftLines.push({start:pos+base,end:pos+base+line.length,face:chosenFace||'宋體',size,chosen,chosenFace});
       item.className='print-index';
       item.style.cssText='width:'+(s.size*s.leading)+'px;height:'+extent+'px;font-size:'+size+'px;padding-top:'+(indent?2:0)+'em';
-      if(active)item.onclick=()=>{showPage(locate(readerCuts,target));remember();page.focus({preventScroll:true});};
+      if(active)item.onclick=()=>{showPage(locate(readerCuts,target),target);remember();page.focus({preventScroll:true});};
       const name=document.createElement('span'),dots=document.createElement('i'),num=document.createElement('small');
       const id=label.match(numberedSection);
       if(id){
@@ -1443,7 +1491,7 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=
     if(target!==undefined){
       output=document.createElement('button');
       output.className='poem-link';output.style.textIndent='0';if(!v)output.style.width='100%';else output.style.writingMode='vertical-rl';
-      output.onclick=()=>{showPage(locate(readerCuts,target));remember();page.focus({preventScroll:true});};
+      output.onclick=()=>{showPage(locate(readerCuts,target),target);remember();page.focus({preventScroll:true});};
       el.append(output);
     }
     el.style.cssText=tag==='p'?'margin:0;margin-block-end:'+s.gap+'em;text-indent:'+(continued?0:s.indent)+'em':'margin:0 0.5em;font-size:1.25em';
@@ -1477,7 +1525,8 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=
   }
   // Fitting a preview to the panel must not change a joined sheet's type size.
   const joined=(preview?joinedPages:currentBook?.pageJoins)?.some(([l,r])=>l<=base+start&&base+start<r);
-  const bw=joined?w:Math.max(w,body.offsetWidth||0),bh=joined?h:Math.max(h,body.offsetHeight||0);
+  const fixed=joined||phoneLayout();
+  const bw=fixed?w:Math.max(w,body.offsetWidth||0),bh=fixed?h:Math.max(h,body.offsetHeight||0);
   const scale=Math.min(1,box.clientWidth/bw,box.clientHeight/bh);
   body.style.transform='translate('+((box.clientWidth-bw*scale)/2)+'px,'+((box.clientHeight-bh*scale)/2)+'px) scale('+scale+')';
 }
@@ -1651,6 +1700,9 @@ function layoutSource(){
 }
 // A join is a preference, never permission to shrink a page. The worker supplies
 // normal breakpoints, then the main thread checks only the joined sheets.
+function phoneLayout(){
+  return !!window.matchMedia?.('(max-width:740px),(max-height:500px) and (pointer:coarse)').matches;
+}
 function measureJoin(edit,start,end){
   const source=edit?draftText:readerTypeset,style=edit?readStyle():look;
   const runs=edit?fonts:currentBook.runs||[];
@@ -1731,13 +1783,44 @@ function fitJoins(pages,edit){
   }
   return pages;
 }
+// Check only pages that are being opened. DOM fonts and line breaking on
+// mobile can differ from the worker's estimates, especially with mixed runs.
+function fitPhonePage(pages,index,edit,anchor){
+  if(!phoneLayout()||!page.clientWidth||!page.clientHeight||!page.appendChild)return index;
+  const text=edit?draftText:readerTypeset,marks=edit?draftNav:readerMarks;
+  const breaks=(edit?manualCuts:currentBook.pageBreaks)||[];
+  const joins=(edit?joinedPages:currentBook.pageJoins)||[];
+  while(index<pages.length){
+    const start=pages[index],end=pages[index+1]??text.length;
+    if(end<=start||measureJoin(edit,start,end)!==false)break;
+    let split=largestJoin(edit,start,end);
+    if(split<=start||split>=end)break;
+    const row=paragraph(text,split),mark=marks?.[row];
+    const stop=text.indexOf('\n',row);
+    const entry=mark?.target!==undefined||mark?.section||directoryRow(text.slice(row,stop<0?text.length:stop));
+    if(row>start&&row<split&&entry)split=row;
+    else if(/[a-zA-Z]/.test(text[split-1])&&/[a-zA-Z]/.test(text[split])){
+      const word=text.slice(start,split).match(/[a-zA-Z’'-]+$/);
+      if(word&&word[0].length<=24&&split-word[0].length>start)split-=word[0].length;
+    }
+    if(!text.slice(start,split).trim()||!text.slice(split,end).trim())break;
+    const fixed=end===text.length||breaks.includes(end)||joins.some(([a,b])=>a===end||b===end);
+    // Move overflow into the next automatic page. A hard boundary stays put.
+    if(fixed||end-split>=(split-start)*.6)pages.splice(index+1,0,split);
+    else pages[index+1]=split;
+    if(anchor==null||anchor<split)break;
+    index++;
+  }
+  return index;
+}
 function applyLayout({pages,map}){
   if(map)verseMap=map;
   fitJoins(pages,true);
   const start=cuts[sheet],a=start+(manuscript.selectionStart||0),b=start+(manuscript.selectionEnd||0);
   const direction=manuscript.selectionDirection;
   const cursor=direction==='backward'?a:b;
-  const n=locate(pages,cursor>start&&cursor===b?cursor-1:cursor);
+  const anchor=cursor>start&&cursor===b?cursor-1:cursor;
+  const n=fitPhonePage(pages,locate(pages,anchor),true,anchor);
   const pos=pages[n],end=pages[n+1]??draftText.length;
   const top=manuscript.scrollTop,optionsTop=$('options').scrollTop,note=$('font-note').textContent;
   const same=start===pos&&end===start+buffer.length;
@@ -1865,12 +1948,13 @@ function refreshDraft(refit=false){
   reflectSelection();
 }
 function loadSheet(n){
-  sheet=Math.min(cuts.length-1,Math.max(0,n));
+  sheet=fitPhonePage(cuts,Math.min(cuts.length-1,Math.max(0,n)),true);
   pendingRange=null;
   firstParagraph=paragraph(draftText,cuts[sheet]);
   buffer=draftText.slice(cuts[sheet],cuts[sheet+1]);
   if(manuscript.value!==buffer)manuscript.value=buffer;
   manuscript.style.fontSize=$('range-size').value+'px';
+  manuscript.style.setProperty('--sheet-size',manuscript.style.fontSize);
   manuscript.style.fontFamily=faces[$('face').value];
   manuscript.lang=bookLang(readStyle());
   manuscript.scrollTop=0;
@@ -2282,11 +2366,11 @@ function openIndex(edit){
     button.onclick=()=>{
       indexPanel.close();
       if(edit){
-        goSheet(locate(cuts,entry.row));
+        goSheet(fitPhonePage(cuts,locate(cuts,entry.row),true,entry.row));
         const offset=entry.row-cuts[sheet];
         manuscript.focus();manuscript.setSelectionRange(offset,offset);
       }else{
-        showPage(locate(readerCuts,entry.row));remember();page.focus({preventScroll:true});
+        showPage(locate(readerCuts,entry.row),entry.row);remember();page.focus({preventScroll:true});
       }
     };
     fragment.append(button);
@@ -3185,7 +3269,7 @@ const page = $('page');
 let directoryTargets=new Map();
 let readerText='',readerTypeset='',readerCuts=[0],readerIndex=0;
 const ratio=()=>readerIndex/Math.max(1,readerCuts.length-1);
-function showPage(i){
+function showPage(i,anchor){
   showingFront=!!currentBook.front&&i<0;
   if(showingFront){
     readerIndex=0;
@@ -3194,7 +3278,7 @@ function showPage(i){
     $('position').textContent='封面';
     return;
   }
-  readerIndex=Math.max(0,Math.min(readerCuts.length-1,i));
+  readerIndex=fitPhonePage(readerCuts,Math.max(0,Math.min(readerCuts.length-1,i)),false,anchor);
   paint(page,$('prose'),look,readerTypeset,readerCuts[readerIndex],readerCuts[readerIndex+1]??readerText.length,currentBook.runs,currentBook.align,0,paragraph(readerTypeset,readerCuts[readerIndex]));
   $('prev').disabled=!readerIndex&&!currentBook.front;
   $('next').disabled=readerIndex===readerCuts.length-1;
@@ -3225,8 +3309,10 @@ function openBook(book,pos) {
   drawBook(pos);
   page.focus({preventScroll:true});
 }
+let layoutWidth=0,layoutHeight=0;
 function drawBook(pos){
   $('reader').setAttribute('data-flow',look.flow);
+  layoutWidth=page.clientWidth;layoutHeight=page.clientHeight;
   readerTypeset=scanText(readerText,look);
   readerCuts=paginate(readerTypeset,look,currentBook.runs,true,currentBook.pageBreaks,currentBook.pageJoins);
   readingVerseMap=verseMap;
@@ -3241,7 +3327,7 @@ function drawBook(pos){
   $('open-index').hidden=!readerOutline.length;
   $('open-index').textContent=isVerse(look)?'詩目':'目錄';
   const start=pos===undefined?Math.round((driveTrial?.owns(currentBook)?driveTrial.ratio():progress[currentBook.id]||0)*(readerCuts.length-1)):locate(readerCuts,pos);
-  showPage(pos===-1&&currentBook.front?-1:start);
+  showPage(pos===-1&&currentBook.front?-1:start,pos);
 }
 function turn(direction){showPage((showingFront?-1:readerIndex)+direction);remember();}
 function resizeText(amount){
@@ -3259,6 +3345,7 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('resize', () => { clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>{
   if(!currentBook)return;
+  if(phoneLayout()&&layoutWidth===page.clientWidth&&layoutHeight===page.clientHeight){if(studio.open)refreshDraft();return;}
   if(studio.open){refreshDraft();queueLayout();}
   else drawBook(showingFront?-1:readerCuts[readerIndex]);
 },160); });
