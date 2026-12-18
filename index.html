@@ -888,7 +888,7 @@ dialog #dev-sprig[data-dock="row"]{height:36px;width:39px}
     <button id="index-adjust" type="button" aria-controls="index-sizes" aria-expanded="false">調整</button>
     <button id="close-index" type="button" aria-label="關閉目錄">×</button>
   </header>
-  <button id="ai-whole" type="button" hidden>整本書</button>
+  <button id="ai-whole" type="button" hidden>全書</button>
   <div id="index-sizes" hidden>
     <span>章</span>
     <select id="tocMainFace" aria-label="章字體"><option value="">自動字體</option></select>
@@ -3259,7 +3259,7 @@ function openIndex(edit,ai=false,reference=false){
   const list=$('toc');
   const whole=$('ai-whole');
   whole.hidden=!ai;
-  whole.textContent='整本書';
+  whole.textContent='全書';
   whole.onclick=whole.hidden?null:()=>{indexPanel.close();showAiSource(null,options,true)};
   $('chapter-label').textContent=reference?'參照部分 · 可多選':ai?'AI 排版 · 選擇範圍':isVerse(style)?'詩目':'目錄';
   $('index-adjust').hidden=!edit||ai;
@@ -4448,7 +4448,7 @@ async function showAiSource(entry,entries,whole=false){
   const style=readStyle(),text=draftText.slice(start,end);
   const raw=(currentBook.edited??currentBook.content).replace(/\r\n?/g,'\n');
   if(raw.length!==draftText.length||!text.trim()){$('font-note').textContent='無法核對範圍，請先儲存本書。';return}
-  const scope=whole?'整本書':entry?(entry.level===1?'全章（含小節）':'小節'):selected?'選取文字':'當前頁';
+  const scope=whole?'全書':entry?(entry.level===1?'全章（含小節）':'小節'):selected?'選取文字':'當前頁';
   const parent=entry?.level===2?entries.filter(e=>e.level===1&&e.row<start).at(-1):null;
   const pageSpan=[locate(cuts,start)+1,locate(cuts,end-1)+1];
   const chapter=[parent?.name,entry?.name].filter(Boolean).join(' › ');
@@ -4581,7 +4581,7 @@ async function makeReviewProof(source,check){
   await document.fonts?.ready;
   const width=page.clientWidth,height=page.clientHeight;
   if(!width||!height||readerText!==draftText)throw Error('閱讀頁已變動，請重新開啟書籍。');
-  const whole=source.範圍==='整本書',long=whole&&readerCuts.length>120;
+  const whole=source.範圍==='全書',long=whole&&readerCuts.length>120;
   const canvas=document.createElement('canvas'),scale=long?Math.min(1.5,2000/Math.max(width,height)):Math.min(2,2800/Math.max(width,height));
   canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
   const pdf=proofWriter(width*.75,height*.75),sections=[];
@@ -4661,8 +4661,8 @@ function aiDraft(review=false,sample=null){
     '結果寫入 books[0].edited，保留 content。核對顯示轉換。重映射 runs、align、blocks、outline 鍵與 target、pageBreaks、pageJoins。驗證索引、目錄、進度及範圍外文字樣式。寫前再核原檔，安全替換讀回，無變動不寫。分列已改、需重校頁面、工具不足及待核，勿聲稱已核新渲染或同步。',
   ];
   const proof=review?{書房校樣:sample?{專案內校樣:relative+sample.name,位元組:sample.size,SHA256:sample.hash,雜湊方式:sample.large?'依序每16777216位元組一塊，末塊不補齊，各取 SHA-256，串接各塊原始32位元組摘要後再取 SHA-256':'全檔',頁段:sample.sections}:undefined,書房版心外框像素:[page.clientWidth,page.clientHeight]}:{};
-  const prompt=[...task,handoff,review?'':'本次只執行現有工具可完成的排版，缺少工具時照樣列出工具就緒後的要求，不改網站或發明書檔欄位。',aiSource.範圍==='整本書'?
-    '整本書含前後文、書內目錄及註釋，保留獨立封面。逐章處理並核對全書一致性，如實報告覆蓋範圍。內含參照保留原文與樣式，只重映射必要索引。':'',aiSource.版式參照?
+  const prompt=[...task,handoff,review?'':'本次只執行現有工具可完成的排版，缺少工具時照樣列出工具就緒後的要求，不改網站或發明書檔欄位。',aiSource.範圍==='全書'?
+    '全書含前後文、書內目錄及註釋，保留獨立封面。逐章處理並核對全書一致性，如實報告覆蓋範圍。內含參照保留原文與樣式，只重映射必要索引。':'',aiSource.版式參照?
     '版式參照由使用者從目錄指定，只讀，逐一核對位置及標題，不另選。多項按目錄順序排列，校樣參照序號從 1 起算。重疊部分只計一次。按內容類型與標題層級比對，樣式衝突且無明確指示時保留原式並列出差異。任務限最外層起點至終點。':
     '未指定版式參照，沿用選區既有樣式和本書版式，不自行選取其他章節作樣本。',
     JSON.stringify({...aiSource,...proof,專案內書檔:relative+aiSource.檔名,參考PDF:pdf||undefined}).replaceAll('[@','[\\u0040')
