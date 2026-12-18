@@ -102,6 +102,23 @@ driveTrial=(()=>{
     }
     throw failure('分段上傳未完成。');
   }
+  async function uploadProof(book,name,file){
+    const state=opened;
+    if(!state||state.book!==book||state.owner!==owner()||!/^proof-[a-f0-9-]{36}\.pdf$/.test(name)||file.type!=='application/pdf'||!file.size)
+      throw failure('請重新開啟 OneDrive 書籍。');
+    const tag=state.tag;
+    const verify=async()=>{
+      const info=await api(item(state.file)+'?$select=eTag');
+      if(state!==opened||state.owner!==owner()||!tag||info.eTag!==tag||state.tag!==tag)
+        throw failure('雲端書籍已變動，請重新整理後再校對。');
+    };
+    await verify();
+    const saved=await api(pathFor(name)+'?@microsoft.graph.conflictBehavior=fail',{
+      method:'PUT',headers:{'Content-Type':'application/pdf'},body:file
+    });
+    if(!saved?.id||saved.name!==name||saved.size!==file.size)throw failure('無法核實校樣大小，請重試。');
+    await verify();
+  }
   const upload=(path,data,headers={})=>api(path,{method:'PUT',headers:{'Content-Type':'text/plain',...headers},body:JSON.stringify(data)});
   const pathFor=name=>item(root)+':/'+encodeURIComponent(name)+':/content';
   const nameFor=b=>'hill-'+b.id+'-'+(titleOf(b).replace(/[\\/:*?"<>|#%\x00-\x1f]/g,'_').slice(0,75).replace(/[\uD800-\uDBFF]$/,'')||'書')+'.json';
@@ -654,7 +671,7 @@ driveTrial=(()=>{
     }catch{}
   });
   return {
-    open:openRemote,importBooks,purge,watchBook,versions,
+    open:openRemote,importBooks,purge,watchBook,versions,uploadProof,
     historyReady:()=>opened?.ready,
     hasCheckpoint:b=>opened?.book===b&&remote.get(b.id)?.checkedTag===opened.tag,
     sourceName:b=>opened?.book===b?remote.get(b.id)?.f?.name:undefined,
