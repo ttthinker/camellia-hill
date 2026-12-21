@@ -471,7 +471,7 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
  <p id="od-sync" role="status" hidden></p>
  <div class="readbar"><button id="leave" class="outline">返回書架</button><div id="book-title"></div><span class="chapter-tab"><svg aria-hidden="true" viewBox="0 0 14 20"><path fill="currentColor" d="M2 1h10v18l-5-3.5L2 19Z"/></svg><button type="button" aria-haspopup="dialog" id="open-index" hidden>目錄</button></span><div class="size"><button class="outline" id="verse-preview" hidden>詩集排版</button><button class="outline" id="edit">編輯排版</button></div></div>
  <article id="page" tabindex="0" aria-label="書籍正文"><div id="prose"></div></article>
- <div class="pagination"><button id="next" class="outline">下一頁</button><output id="position"></output><button id="endnotes" type="button" hidden>章末註</button><button id="prev" class="outline">上一頁</button></div>
+ <div class="pagination"><button id="next" class="outline">下一頁</button><button type="button" class="quiet" id="position" title="分頁核驗" aria-haspopup="dialog" style="white-space:nowrap;padding-inline:3px;text-decoration:underline dotted;text-underline-offset:4px"></button><button id="endnotes" type="button" hidden>章末註</button><button id="prev" class="outline">上一頁</button></div>
 </main>
 <footer id="footer"><span class="footer-mark"><span aria-hidden="true" class="footer-flower"><span class="camellia"></span></span>海榴書房</span><button class="outline" id="backup-open" disabled>備份與還原</button>
 <button id="od-more" aria-haspopup="dialog" aria-controls="od-menu" hidden>
@@ -520,6 +520,11 @@ dialog #dev-sprig[data-dock="row"]{height:36px;width:39px}
   <path class="snow" stroke-width="2.3" stroke-dasharray=".3 1" d="M9 7h.1M34 4h.1M53 12h.1M5 30h.1M36 46h.1"/>
  </svg>
 </button>
+<dialog id="page-check" aria-labelledby="check-title" style="width:min(92vw,32em);overflow-wrap:anywhere">
+ <h2 id="check-title">分頁核驗</h2>
+ <p id="check-result" role="status" style="white-space:pre-wrap;line-height:1.8"></p>
+ <form method="dialog"><button class="primary">返回閱讀</button></form>
+</dialog>
 <dialog id="dev-panel" aria-labelledby="dev-title">
  <form id="dev-form" autocomplete="off">
   <h2 id="dev-title">開發者模式</h2>
@@ -2089,6 +2094,7 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=
       const chosen=sub?s.tocSub:s.tocMain,chosenFace=sub?s.tocSubFace:s.tocMainFace;
       const size=Math.min(chosen||s.size*(indent ? .9 : 1),cap);
       if(preview)draftLines.push({start:pos+base,end:pos+base+line.length,face:chosenFace||'宋體',size,chosen,chosenFace});
+      if(body===$('prose'))item.dataset.source=pos;
       item.className='print-index';
       item.style.cssText='width:'+(s.size*s.leading)+'px;height:'+extent+'px;font-size:'+size+'px;padding-top:'+(indent?2:0)+'em';
       if(active)item.onclick=()=>{showPage(locate(readerCuts,target),target);remember();page.focus({preventScroll:true});};
@@ -2123,6 +2129,7 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=
     const verse=isVerse(s),title=tag==='h2'||(!mark&&verse&&map.titles.has(base+row));
     const target=box===page?(mark?mark.target:verse?map.links.get(base+row):undefined):undefined;
     const el=document.createElement(title?'h2':tag);
+    if(body===$('prose'))el.dataset.source=pos;
     let output=el;
     if(target!==undefined){
       output=document.createElement('button');
@@ -4749,7 +4756,64 @@ async function launchAI(){
     if(epoch===aiEpoch)controls.forEach((el,i)=>el.disabled=wasDisabled[i]);
   }
 };
+// Offsets refer to the normalized reader string, including structural characters.
+let paintVersion=0,paintedRange=null,previousRange=null;
+async function renderReaderPage(number){
+  const cuts=readerCuts,version=paintVersion;
+  const valid=()=>currentBook&&!$('reader').hidden&&page.clientWidth&&page.clientHeight&&
+    cuts===readerCuts&&page.clientWidth===layoutWidth&&page.clientHeight===layoutHeight;
+  const changed='閱讀畫面已變動，請重新核驗。';
+  await document.fonts?.ready;
+  if(!valid()||version!==paintVersion)throw Error(changed);
+  if(number!==undefined){
+    if(!Number.isInteger(number)||number<1||number>cuts.length)throw RangeError('頁碼超出範圍。');
+    if(showingFront||readerIndex!==number-1)showPage(number-1);
+  }
+  if(showingFront)throw Error('封面沒有正文範圍。');
+  const stamp=paintVersion,i=readerIndex,start=cuts[i],end=cuts[i+1]??readerText.length;
+  await document.fonts?.ready;
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  if(!valid()||stamp!==paintVersion||start!==cuts[i]||end!==(cuts[i+1]??readerText.length))throw Error(changed);
+  const nodes=[...$('prose').querySelectorAll('[data-source]')];
+  const frame=page.getBoundingClientRect(),range=document.createRange();
+  const clipped=nodes.some(el=>{
+    range.selectNodeContents(el);
+    return [...range.getClientRects()].some(r=>r.width&&r.height&&
+      (r.left<frame.left-1||r.right>frame.right+1||r.top<frame.top-1||r.bottom>frame.bottom+1));
+  });
+  const text=readerText.slice(start,end),rendered=nodes.map(el=>el.textContent).join('');
+  const expected=[];
+  eachLine(readerTypeset,start,end,(_,line)=>expected.push(line),(readerView||currentBook).pageBreaks);
+  const clean=t=>t.replace(/[\s\u200b\u00ad]/g,'');
+  const issues=[];
+  if(start<0||end>readerText.length||end<=start||nodes.some(el=>+el.dataset.source<start||+el.dataset.source>=end&&el.textContent)||
+     [start,end].some(at=>/[\uD800-\uDBFF]/.test(readerText[at-1])&&/[\uDC00-\uDFFF]/.test(readerText[at])))issues.push('文字邊界異常');
+  if(!paintedRange||paintedRange.start!==start||paintedRange.end!==end)issues.push('畫面分頁已失效');
+  if(previousRange?.cuts===cuts){
+    if((previousRange.i===i-1&&previousRange.end!==start)||
+       (previousRange.i===i+1&&previousRange.start!==end))issues.push('相鄰頁有重疊或缺漏');
+  }
+  if(clipped)issues.push('文字可能超出版面');
+  if(clean(rendered)!==clean(expected.join('')))issues.push('畫面與原文有差異，請比對目錄、註號或正文');
+  return {number:i+1,total:cuts.length,start,end,text,rendered,issues};
+}
+$('position').onclick=async()=>{
+  const panel=$('page-check'),result=$('check-result');
+  result.textContent='正在核驗…';
+  panel.showModal();
+  try{
+    const {number,total,start,end,text,rendered,issues}=await renderReaderPage();
+    const sample=t=>{
+      const a=Array.from(t.trim());
+      return a.length>32?a.slice(0,16).join('')+' … '+a.slice(-16).join(''):a.join('')||'（空白）';
+    };
+    result.textContent='第 '+number+' / '+total+' 頁　['+start+', '+end+')\n從 0 起算，終點不含在內（UTF-16）\n原文　'+sample(text)+'\n畫面　'+sample(rendered)+'\n'+(issues.join('、')||'正文比對相符，未見越界');
+  }catch(e){result.textContent=e.message;}
+};
 function showPage(i,anchor){
+  paintVersion++;
+  previousRange=paintedRange;paintedRange=null;
+  if($('page-check').open)$('page-check').close();
   $('endnotes').hidden=true;
   showingFront=!!currentBook.front&&i<0;
   if(showingFront){
@@ -4760,7 +4824,8 @@ function showPage(i,anchor){
     return;
   }
   readerIndex=fitVisiblePage(readerCuts,Math.max(0,Math.min(readerCuts.length-1,i)),false,anchor);
-  paint(page,$('prose'),look,readerTypeset,readerCuts[readerIndex],readerCuts[readerIndex+1]??readerText.length,(readerView||currentBook).runs,(readerView||currentBook).align,0,paragraph(readerTypeset,readerCuts[readerIndex]));
+  paintedRange={cuts:readerCuts,i:readerIndex,start:readerCuts[readerIndex],end:readerCuts[readerIndex+1]??readerText.length};
+  paint(page,$('prose'),look,readerTypeset,paintedRange.start,paintedRange.end,(readerView||currentBook).runs,(readerView||currentBook).align,0,paragraph(readerTypeset,readerCuts[readerIndex]));
   if(readerNotes.length){
     const last=readerCuts[readerIndex+1]??readerText.length;
     const group=readerNotes.filter(n=>n.until>readerCuts[readerIndex]&&Math.min(n.until,readerText.length)<=last);
@@ -4842,7 +4907,7 @@ function resizeText(amount){
   studio.oninput({target:control});
 }
 document.addEventListener('keydown', event => {
-  if ($('dev-panel')?.open || !currentBook || studio.open || fnDialog.open || indexPanel.open || event.altKey || event.ctrlKey || event.metaKey) return;
+  if ($('page-check').open || $('dev-panel')?.open || !currentBook || studio.open || fnDialog.open || indexPanel.open || event.altKey || event.ctrlKey || event.metaKey) return;
   const directions = isVertical(look)?{ArrowLeft:1, PageDown:1, ArrowRight:-1, PageUp:-1}:{ArrowLeft:-1, PageDown:1, ArrowRight:1, PageUp:-1};
   if (directions[event.key]) {
     event.preventDefault();
