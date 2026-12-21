@@ -708,6 +708,7 @@ dialog #dev-sprig[data-dock="row"]{height:36px;width:39px}
   </section><article id="proof" tabindex="0" aria-label="排版預覽"><div id="draft"></div></article></div>
 </dialog>
 <dialog id="pdf-ready" aria-label="儲存 PDF">
+  <progress id="pdf-meter" aria-label="PDF 匯出進度" style="display:block;width:100%;height:14px;accent-color:var(--green)"></progress>
   <p id="pdf-progress" role="status"></p>
   <div class="tools"><button id="pdf-save" hidden>選擇位置並儲存</button><button class="outline" id="pdf-cancel">取消</button></div>
 </dialog>
@@ -3650,6 +3651,8 @@ async function checkPdf(file,size){
 async function preparePdf(b){
   const dialog=$('pdf-ready'),status=$('pdf-progress'),save=$('pdf-save'),cancel=$('pdf-cancel');
   const title=titleOf(b).replace(/[\\/:*?"<>|]/g,'_').replace(/\.pdf$/i,'')+'.pdf';
+  const meter=$('pdf-meter');
+  meter.removeAttribute('value');
   let busy=false;
   save.hidden=true;cancel.disabled=false;
   status.textContent='正在準備 PDF，請保持此頁開啟。';
@@ -3658,10 +3661,11 @@ async function preparePdf(b){
   dialog.showModal();
   const closed=new Promise(resolve=>dialog.onclose=resolve);
   try{
-    const blob=await draftPdf(b);
+    const blob=await draftPdf(b,meter);
+    status.textContent='正在檢查 PDF…';
     await checkPdf(blob,blob.size);
     if(!dialog.open)return;
-    const ready='PDF 已製作完成 · '+(blob.size/1048576).toFixed(2)+' MB';
+    const ready='製作完成 · '+meter.max+' 頁 · '+(blob.size/1048576).toFixed(2)+' MB，尚未儲存。';
     status.textContent=ready;
     save.textContent=window.showSaveFilePicker?'選擇位置並儲存':'下載 PDF';
     save.hidden=false;
@@ -3672,10 +3676,21 @@ async function preparePdf(b){
           const file=await window.showSaveFilePicker({
             suggestedName:title,types:[{description:'PDF 文件',accept:{'application/pdf':['.pdf']}}]
           });
-          status.textContent='正在寫入，請稍候…';
+          meter.max=blob.size;meter.value=0;
+          status.textContent='正在寫入 PDF · 0%';
           const stream=await file.createWritable();
-          try{await stream.write(blob);await stream.close()}
-          catch(e){await stream.abort().catch(()=>{});throw e}
+          try{
+            const chunk=4*1024*1024;
+            for(let start=0;start<blob.size;start+=chunk){
+              const end=Math.min(start+chunk,blob.size);
+              await stream.write(blob.slice(start,end));
+              meter.value=end;
+              status.textContent='正在寫入 PDF · '+Math.floor(end/blob.size*100)+'%';
+            }
+            status.textContent='正在完成寫入並檢查檔案，請勿關閉。';
+            meter.removeAttribute('value');
+            await stream.close();
+          }catch(e){await stream.abort().catch(()=>{});throw e}
           await checkPdf(await file.getFile(),blob.size);
           $('edit-note').textContent='已儲存並檢查 '+file.name;
         }else{
@@ -3686,6 +3701,7 @@ async function preparePdf(b){
         }
         dialog.close();
       }catch(e){
+        meter.value=meter.max;
         status.textContent=e.name==='AbortError'?ready:'未能確認儲存成功，請另選位置。'+e.message;
       }finally{busy=save.disabled=cancel.disabled=false}
     };
@@ -3695,7 +3711,7 @@ async function preparePdf(b){
     save.onclick=dialog.onclose=dialog.oncancel=cancel.onclick=null;
   }
 }
-async function draftPdf(b){
+async function draftPdf(b,meter){
   await document.fonts.ready;
   const frame=document.createElement('iframe');
   frame.style.cssText='position:fixed;left:-20000px;top:0;visibility:hidden;border:0';
@@ -3727,12 +3743,15 @@ async function draftPdf(b){
       notes.style.fontFamily=css.fontFamily;notes.style.lineHeight=css.lineHeight;
       root.style.backgroundColor=css.backgroundColor;
     }
+    const notePages=notes?Math.max(1,Math.ceil(notes.scrollWidth/w)):0;
+    const total=doc.body.childElementCount+(notes?notePages-1:0);
+    meter.max=total;meter.value=0;
     let count=0;
     for(const box of doc.body.children){
-      const pages=box===notes?Math.max(1,Math.ceil(box.scrollWidth/w)):1;
+      const pages=box===notes?notePages:1;
       for(let i=0;i<pages;i++){
         if(!$('pdf-ready').open)throw new DOMException('已取消','AbortError');
-        $('pdf-progress').textContent='正在製作 PDF · 第 '+(++count)+' 頁';
+        $('pdf-progress').textContent='正在製作 PDF · 第 '+(count+1)+' / '+total+' 頁 · 已完成 '+Math.floor(count/total*100)+'%';
         const copy=box.cloneNode(true);
         if(box===notes)copy.style.background='transparent';
         copy.style.cssText+=';position:absolute;inset:0;border:0;border-radius:0;transform:translateX('+(-i*w)+'px)';
@@ -3740,6 +3759,7 @@ async function draftPdf(b){
         const xml=new XMLSerializer().serializeToString(root);
         const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><foreignObject width="100%" height="100%">'+xml+'</foreignObject></svg>';
         pdf.page(await proofImage(svg,canvas,!!copy.textContent.trim(),.98,true),canvas.width,canvas.height);
+        meter.value=++count;
       }
     }
     return pdf.finish();
