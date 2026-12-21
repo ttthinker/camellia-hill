@@ -808,6 +808,10 @@ dialog #dev-sprig[data-dock="row"]{height:36px;width:39px}
 #index-sizes select{min-width:0;width:100%;margin:0;padding:6px;border:1px solid var(--line);border-radius:4px;background:var(--field);color:var(--ink);font:inherit}
 #index-sizes select:focus-visible{outline:1px solid var(--petal);outline-offset:2px}
 #chapter-help{font:15px/1.7 var(--serif);color:var(--muted);margin-block:18px}
+#ai-setup{padding:10px 0;border-bottom:1px solid var(--line);font:15px/1.65 var(--sans)}
+#ai-setup summary{cursor:pointer;color:var(--green);font:17px/1.6 var(--serif)}
+#ai-setup ol{margin:6px 0 0;padding-left:1.6em}
+#ai-setup a,#ai-setup li::marker{color:var(--petal)}
 #chapter-panel #ai-whole{padding:13px 9px;text-align:left;font:18px/1.45 var(--serif);color:var(--petal);border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
 #chapter-panel #ai-whole:hover{background:var(--hover)}
 #chapter-panel #toc{flex:1 1 auto;min-height:96px;max-height:55dvh;max-width:none;padding:0;margin-bottom:20px;background:transparent;border:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
@@ -883,6 +887,14 @@ dialog #dev-sprig[data-dock="row"]{height:36px;width:39px}
     <button id="index-adjust" type="button" aria-controls="index-sizes" aria-expanded="false">調整</button>
     <button id="close-index" type="button" aria-label="關閉目錄">×</button>
   </header>
+  <details id="ai-setup" hidden>
+    <summary>Codex 初次設定</summary>
+    <ol>
+      <li>在電腦上<a href="https://developers.openai.com/codex/app/" target="_blank" rel="noopener noreferrer">下載 Codex（ChatGPT 桌面版）</a>，安裝後開啟並切換至 Codex 模式。</li>
+      <li>在 Codex 開啟本機的 OneDrive 資料夾（Mac 按 ⌘O），設為工作目錄。</li>
+      <li>依提示允許 Codex 讀寫該資料夾，才能讀取書稿並寫回校排結果。</li>
+    </ol>
+  </details>
   <button id="ai-whole" type="button" hidden>全書</button>
   <div id="index-sizes" hidden>
     <span>章</span>
@@ -3327,7 +3339,11 @@ function openIndex(edit,ai=false,reference=false){
   }
   if(reference)refreshReferences();
   list.append(fragment);
+  const setup=$('ai-setup');
+  setup.hidden=!ai||reference;
+  setup.open=!setup.hidden&&!setting('ai-setup-seen',false);
   indexPanel.showModal();
+  if(setup.open)save('ai-setup-seen',true);
   list.scrollTop=active?Math.max(0,active.offsetTop-list.offsetTop-list.clientHeight/3):0;
 }
 $('chapter').onclick=()=>openIndex(true);
