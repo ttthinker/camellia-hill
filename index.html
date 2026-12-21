@@ -4748,7 +4748,11 @@ $('category-form').onsubmit=async event=>{
 const page = $('page');
 let directoryTargets=new Map();
 let readerText='',readerTypeset='',readerCuts=[0],readerIndex=0;
-const ratio=()=>readerIndex/Math.max(1,readerCuts.length-1);
+// Estimated page counts change during fitting. Keep the existing 0–1
+// progress format, using a stable source position for vertical reading.
+const ratio=()=>isVertical(look)&&readerIndex<readerCuts.length-1
+  ?readerCuts[readerIndex]/Math.max(1,readerText.length)
+  :readerIndex/Math.max(1,readerCuts.length-1);
 const aiPanel=$('ai-panel');
 let aiSource=null,aiEpoch=0;
 let aiEntries=[],aiRanges=new Map();
@@ -5207,7 +5211,22 @@ async function launchAI(){
   }
 };
 // Offsets refer to the normalized reader string, including structural characters.
-let paintVersion=0,paintedRange=null,previousRange=null;
+let paintVersion=0,paintedRange=null;
+let fittedEnds=[],paintedPages=new Map();
+// Fitting can consume several estimated pages. Finalize each vertical cut
+// once, from its finalized predecessor, including on direct jumps.
+function readerPageIndex(i,anchor){
+  const pages=readerCuts;
+  i=Math.max(0,Math.min(pages.length-1,i));
+  if(!isVertical(look))return fitVisiblePage(pages,i,false,anchor);
+  while(fittedEnds.length<pages.length){
+    const n=fittedEnds.length;
+    if(anchor==null?n>i:n>0&&pages[n]>anchor)break;
+    fitVisiblePage(pages,n,false);
+    fittedEnds.push(pages[n+1]??readerText.length);
+  }
+  return anchor==null?Math.min(i,pages.length-1):locate(pages,Math.max(0,anchor));
+}
 async function renderReaderPage(number){
   const cuts=readerCuts,version=paintVersion;
   const valid=()=>currentBook&&!$('reader').hidden&&page.clientWidth&&page.clientHeight&&
@@ -5239,9 +5258,10 @@ async function renderReaderPage(number){
   if(start<0||end>readerText.length||end<=start||nodes.some(el=>+el.dataset.source<start||+el.dataset.source>=end&&el.textContent)||
      [start,end].some(at=>/[\uD800-\uDBFF]/.test(readerText[at-1])&&/[\uDC00-\uDFFF]/.test(readerText[at])))issues.push('文字邊界異常');
   if(!paintedRange||paintedRange.start!==start||paintedRange.end!==end)issues.push('畫面分頁已失效');
-  if(previousRange?.cuts===cuts){
-    if((previousRange.i===i-1&&previousRange.end!==start)||
-       (previousRange.i===i+1&&previousRange.start!==end))issues.push('相鄰頁有重疊或缺漏');
+  const before=paintedPages.get(i-1),after=paintedPages.get(i+1);
+  if((before&&before.end!==start)||(after&&after.start!==end)||
+     (isVertical(look)&&((i?fittedEnds[i-1]:0)!==start||fittedEnds[i]!==end))){
+    issues.push('相鄰頁有重疊或缺漏');
   }
   if(clipped)issues.push('文字可能超出版面');
   if(clean(rendered)!==clean(expected.join('')))issues.push('畫面與原文有差異，請比對目錄、註號或正文');
@@ -5262,7 +5282,7 @@ $('position').onclick=async()=>{
 };
 function showPage(i,anchor){
   paintVersion++;
-  previousRange=paintedRange;paintedRange=null;
+  paintedRange=null;
   if($('page-check').open)$('page-check').close();
   $('endnotes').hidden=true;
   showingFront=!!currentBook.front&&i<0;
@@ -5273,8 +5293,9 @@ function showPage(i,anchor){
     $('position').textContent='封面';
     return;
   }
-  readerIndex=fitVisiblePage(readerCuts,Math.max(0,Math.min(readerCuts.length-1,i)),false,anchor);
+  readerIndex=readerPageIndex(i,anchor);
   paintedRange={cuts:readerCuts,i:readerIndex,start:readerCuts[readerIndex],end:readerCuts[readerIndex+1]??readerText.length};
+  paintedPages.set(readerIndex,paintedRange);
   paint(page,$('prose'),look,readerTypeset,paintedRange.start,paintedRange.end,(readerView||currentBook).runs,(readerView||currentBook).align,0,paragraph(readerTypeset,readerCuts[readerIndex]));
   if(readerNotes.length){
     const last=readerCuts[readerIndex+1]??readerText.length;
@@ -5340,6 +5361,7 @@ function drawBook(pos){
   readerMarks=linkedSections(readerText,(readerView||currentBook).outline,readerOutline);
   readerNotes=numberNotes(readerView?.notes,readerOutline);
   fitJoins(readerCuts,false);
+  fittedEnds=[];paintedPages.clear();
   $('verse-preview').hidden=!isEnglish(look)||isVerse(look);
   directoryTargets=new Map();
   for(const e of readerOutline){
@@ -5347,7 +5369,12 @@ function drawBook(pos){
   }
   $('open-index').hidden=!readerOutline.length;
   $('open-index').textContent=isVerse(look)?'詩目':'目錄';
-  const start=pos===undefined?Math.round((driveTrial?.owns(currentBook)?driveTrial.ratio():progress[currentBook.id]||0)*(readerCuts.length-1)):locate(readerCuts,pos);
+  if(pos===undefined){
+    const fraction=driveTrial?.owns(currentBook)?driveTrial.ratio():progress[currentBook.id]||0;
+    if(isVertical(look))pos=Math.round(fraction*readerText.length);
+    else return showPage(Math.round(fraction*(readerCuts.length-1)));
+  }
+  const start=locate(readerCuts,pos);
   showPage(pos===-1&&currentBook.front?-1:start,pos);
 }
 function turn(direction){showPage((showingFront?-1:readerIndex)+direction);remember();}
