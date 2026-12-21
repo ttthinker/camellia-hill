@@ -3568,6 +3568,73 @@ function epub(b){
 function bookArchive(b){
   return {format:'camellia-hill-v2',date:new Date().toISOString(),books:[b],categories:completePaths([b.category]),progress:{[b.id]:cloudMode&&driveTrial?.owns(currentBook)?driveTrial.ratio():progress[b.id]||0},latest:b.id,size:b.layout.size};
 }
+// Print fixed sheets with the editor's renderer, before the preview panel zoom.
+function printDraft(win,b){
+  const doc=win.document,w=page.clientWidth,h=page.clientHeight;
+  if(!w||!h)throw Error('請先開啟閱讀頁。');
+  doc.open();
+  doc.write('<!doctype html><html><head></head><body></body></html>');
+  doc.close();
+  doc.title=titleOf(b);
+  doc.documentElement.lang=document.documentElement.lang;
+  doc.documentElement.className=document.documentElement.className;
+  const css=doc.createElement('style');
+  css.textContent=Array.from(document.querySelectorAll('style'),el=>el.textContent).join('\n')
+    .replace(/#proof\b/g,'[data-proof]').replace(/#draft\b/g,'[data-draft]')+`
+    @page{size:${w}px ${h}px;margin:0}
+    html,body{margin:0;padding:0;width:${w}px;height:auto;overflow:visible}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body>[data-proof]{width:${w}px;height:${h}px;border:0;border-radius:0;overflow:hidden;break-inside:avoid}
+    body>[data-proof] [data-draft]{box-shadow:none}
+    body>*+*{break-before:page;page-break-before:always}`;
+  doc.head.append(css);
+  const style=b.layout,lines=draftLines,label=$('edit-note-mark').textContent,map=verseMap;
+  function addSheet(index){
+    const box=doc.createElement('div'),body=doc.createElement('div');
+    box.dataset.proof='';body.dataset.draft='';
+    box.className=$('proof').className;
+    box.append(body);doc.body.append(box);
+    if(index===null)paintFront(body,b);
+    else{
+      const start=points[index],end=points[index+1]??draftText.length,from=Math.max(0,start-48);
+      const text=scanText(draftText.slice(from,end),style,draftText);
+      paint(box,body,style,text,start-from,text.length,fonts,align,from,paragraph(draftText,start),false,index);
+    }
+  }
+  let points;
+  try{
+    points=paginate(draftText,style,fonts,false,manualCuts,joinedPages);
+    fitJoins(points,true);
+    if(b.front)addSheet(null);
+    for(let i=0;i<points.length;i++){
+      fitVisiblePage(points,i,true);
+      addSheet(i);
+    }
+    // Keep note text accessible without moving the corresponding body lines.
+    if(draftNotes.length){
+      const notes=doc.createElement('section');
+      notes.style.cssText='padding:2em;white-space:pre-wrap;overflow-wrap:anywhere';
+      if(style.noteFace)notes.style.fontFamily=faces[style.noteFace];
+      if(style.noteSize)notes.style.fontSize=style.noteSize+'px';
+      const paper=getComputedStyle(doc.body.lastElementChild.firstElementChild);
+      notes.style.backgroundColor=paper.backgroundColor;
+      notes.style.color=paper.color;
+      notes.textContent='註釋';
+      for(const [i,n] of draftNotes.entries()){
+        if(n.chapter&&n.from!==draftNotes[i-1]?.from)notes.append('\n\n'+n.chapter);
+        const row=doc.createElement('p');
+        if(style.noteFlow)row.style.writingMode=style.noteFlow==='h'?'horizontal-tb':'vertical-rl';
+        row.textContent=n.n+'　'+n.text;
+        notes.append(row);
+      }
+      doc.body.append(notes);
+    }
+  }finally{
+    draftLines=lines;verseMap=map;$('edit-note-mark').textContent=label;
+  }
+  doc.body.offsetHeight;
+  doc.fonts.ready.then(()=>{if(!win.closed)win.print()});
+}
 for(const kind of ['EPUB','列印 PDF','JSON','HTML','TXT']){
   const button=document.createElement('button');
   button.className='outline';button.textContent=kind;
@@ -3579,8 +3646,8 @@ for(const kind of ['EPUB','列印 PDF','JSON','HTML','TXT']){
         const win=window.open('','_blank');
         if(!win)throw Error('請允許開啟列印視窗。');
         win.opener=null;
-        win.document.write(publication(b,document.documentElement.classList.contains('night')&&!$('proof').classList.contains('original')&&b.runs.some(r=>r[6]||r[7])).html);win.document.close();
-        win.document.fonts.ready.then(()=>win.print());return;
+        try{printDraft(win,b)}catch(err){win.close();throw err}
+        return;
       }
       const blob=kind==='EPUB'?epub(b):kind==='JSON'?new Blob([JSON.stringify(bookArchive(b))],{type:'application/json'}):kind==='HTML'?new Blob([publication(b).html],{type:'text/html;charset=utf-8'}):new Blob([[b.title,b.author].filter(Boolean).join('\n')+((b.title||b.author)?'\n\n':'')+noteTextExport(b)],{type:'text/plain;charset=utf-8'});
       const link=document.createElement('a');
