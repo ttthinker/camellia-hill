@@ -456,7 +456,7 @@ dialog input,dialog select,#manuscript,.night dialog input,.night dialog select,
   <div class="intro"><p class="eyebrow" lang="en">Camellia Hill</p><h1>海榴書房</h1><button id="recent" class="outline" hidden></button></div>
   <div class="art" aria-hidden="true"><div class="squall"><i></i><i></i><i></i></div><div class="flakes"><i style="--x:8%;--d:3px;--t:14s;--delay:-0.0s"></i><i style="--x:55%;--d:4px;--t:15s;--delay:-3.7s"></i><i style="--x:3%;--d:5px;--t:16s;--delay:-7.4s"></i><i style="--x:50%;--d:6px;--t:17s;--delay:-11.1s"></i><i style="--x:97%;--d:3px;--t:18s;--delay:-14.8s"></i><i style="--x:45%;--d:4px;--t:19s;--delay:-2.6s"></i><i style="--x:92%;--d:5px;--t:20s;--delay:-6.3s"></i><i style="--x:40%;--d:6px;--t:14s;--delay:-10.0s"></i><i style="--x:87%;--d:3px;--t:15s;--delay:-13.7s"></i><i style="--x:35%;--d:4px;--t:16s;--delay:-1.4s"></i><i style="--x:82%;--d:5px;--t:17s;--delay:-5.1s"></i><i style="--x:30%;--d:6px;--t:18s;--delay:-8.8s"></i><i style="--x:77%;--d:3px;--t:19s;--delay:-12.5s"></i><i style="--x:25%;--d:4px;--t:20s;--delay:-0.2s"></i><i style="--x:72%;--d:5px;--t:14s;--delay:-3.9s"></i><i style="--x:20%;--d:6px;--t:15s;--delay:-7.6s"></i><i style="--x:67%;--d:3px;--t:16s;--delay:-11.4s"></i><i style="--x:15%;--d:4px;--t:17s;--delay:-15.1s"></i></div></div>
  </section>
- <section id="cloud-entry" hidden><p id="cloud-note" role="status">正在連接 OneDrive…</p><button class="outline" id="cloud-login" hidden>登入 OneDrive</button></section>
+ <section id="cloud-entry" hidden><p id="cloud-note" role="status">正在連接 OneDrive…</p><button class="outline" id="cloud-login" hidden>登入 OneDrive</button> <button class="outline" id="cloud-retry" hidden>重新載入</button></section>
  <section id="shelves" class="collection" aria-labelledby="heading">
   <nav id="cabinet-path" aria-label="書櫃路徑" hidden></nav>
   <div class="section-head"><div><button id="back" class="quiet" hidden>返回上層</button><h2 id="heading">藏書櫃</h2></div><div class="tools"><button id="open-bin" class="outline" disabled>回收站</button><button id="rename-category" class="outline" hidden>改名或移動</button><button id="add-category" class="outline">＋ 新增書櫃</button></div></div>
@@ -5448,6 +5448,8 @@ storedBooks().then(stored => {
 }).catch(() => { $('status').textContent = '此瀏覽器目前無法存取本地書庫，仍可開啟試讀。'; });
 
 if(cloudMode){
+  $('cloud-entry').hidden=false;
+  $('cloud-retry').onclick=()=>location.reload();
   $('od-more').hidden=false;
 
   $('od-more').onclick=()=>$('od-menu').showModal();
@@ -5457,11 +5459,16 @@ if(cloudMode){
   $('od-state').textContent='連接中';
   function driveScript(src,ready){
     const script=document.createElement('script');
-    script.src=src;script.onload=ready;
-    script.onerror=()=>{$('cloud-note').textContent='OneDrive 載入失敗，請重新整理。';$('od-state').textContent='連接失敗';$('od-msg').textContent='載入失敗，請重新整理。';};
+    script.src=src;
+    const slow=setTimeout(()=>{
+      $('cloud-note').textContent='OneDrive 登入元件載入較久，請檢查網路或重新載入。';
+      $('cloud-retry').hidden=false;
+    },15000);
+    script.onload=()=>{clearTimeout(slow);$('cloud-retry').hidden=true;ready();};
+    script.onerror=()=>{clearTimeout(slow);$('cloud-retry').hidden=false;$('cloud-note').textContent='OneDrive 載入失敗，請重新整理。';$('od-state').textContent='連接失敗';$('od-msg').textContent='載入失敗，請重新整理。';};
     document.head.append(script);
   }
-  driveScript('msal-4.30.0.min.js',()=>driveScript('cloud-library.js?v=2755a16651',()=>{}));
+  driveScript('msal-4.30.0.min.js',()=>driveScript('cloud-library.js?v=4e43c97a65',()=>{}));
 }
 // This is a local launcher, not a server privilege. Never handle git credentials here.
 function setupWorkshop(){

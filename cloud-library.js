@@ -19,6 +19,19 @@ driveTrial=(()=>{
     if(error)$('status').textContent=text;
     else if(!busy&&shelfReady)$('status').textContent=text||warning;
   }
+  const loginHint='請使用 Microsoft 個人帳號登入。每個帳號都有獨立書櫃。';
+  function loginButtons(disabled){
+    $('cloud-login').disabled=el('login').disabled=disabled;
+  }
+  async function connecting(fn){
+    loginButtons(true);
+    const slow=setTimeout(()=>{
+      message('仍在等待回應。請確認 Microsoft 登入視窗已完成授權，或重新載入後再試。');
+      $('cloud-retry').hidden=false;
+    },30000);
+    try{return await fn();}
+    finally{clearTimeout(slow);$('cloud-retry').hidden=true;loginButtons(false);}
+  }
   async function run(fn,opening=false){
     if(busy||saving)throw failure('正在處理上一項操作，請稍候再試。');
     busy=true;message('正在連接 OneDrive…');
@@ -28,7 +41,10 @@ driveTrial=(()=>{
   function action(fn){return run(fn).catch(()=>{});}
   const failure=text=>Object.assign(new Error(text),{safe:true});
   const explain=e=>e?.safe?e.message:({
-    user_cancelled:'已取消登入。',popup_window_error:'請允許 Microsoft 登入彈出視窗。',
+    user_cancelled:'已取消登入。',popup_window_error:'請允許本站開啟彈出式視窗，再重新登入。',
+    empty_window_error:'無法開啟登入視窗。請允許彈出式視窗，或改用 Safari 或 Chrome 開啟本站。',
+    monitor_popup_timeout:'登入逾時。請在瀏覽器允許彈出式視窗後重試。',
+    access_denied:'未取得 OneDrive 授權。請使用 Microsoft 個人帳號並允許存取應用程式資料夾。',
     interaction_required:'授權已失效，請重新登入。',login_required:'請重新登入。',
     invalid_client:'請核對應用程式 ID 和 SPA 重新導向網址。'
   }[e?.errorCode]||'連線失敗。請檢查網路、應用程式 ID、SPA 網址與 Microsoft 權限後重試。');
@@ -526,8 +542,10 @@ driveTrial=(()=>{
     el('user').textContent=user.username;el('out').hidden=false;
     $('cloud-login').hidden=el('login').hidden=true;
     try{
+      message('已登入 Microsoft，正在開啟個人 OneDrive 資料夾…');
       root=(await api('special/approot')).id;
       if(!root)throw failure('找不到 OneDrive 書房資料夾。');
+      message('正在讀取這個帳號的書櫃…');
       await list();
       shelfReady=true;el('tools').hidden=false;renderLibrary();
       if(el('menu').open)el('menu').close();
@@ -549,13 +567,18 @@ driveTrial=(()=>{
     await app.initialize();
     reset();
     const cached=app.getActiveAccount();
-    if(cached)await connect(cached);
+    return cached?openShelf(cached):loginHint;
   }
-  $('cloud-login').onclick=el('login').onclick=()=>action(async()=>{
+  async function openShelf(user){
+    await connect(user);
+    return warning||(remote.size?'':'已連接 OneDrive。這個帳號的書櫃目前是空的，可匯入書籍。');
+  }
+  $('cloud-login').onclick=el('login').onclick=()=>run(()=>connecting(async()=>{
+    message('請在彈出視窗選擇 Microsoft 個人帳號並完成授權。');
     const result=await app.loginPopup({scopes,prompt:'select_account'});
     app.setActiveAccount(result.account);
-    await connect(result.account);
-  });
+    return openShelf(result.account);
+  }),true).catch(()=>{});
   el('out').onclick=()=>action(async()=>{
     if(opened||currentBook)throw failure('請先返回書櫃。');
     await progressQueue;
@@ -687,7 +710,8 @@ driveTrial=(()=>{
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else refresh();});
   window.addEventListener('pagehide',flush);
-  action(init).then(()=>{
+  action(()=>connecting(init)).then(()=>{
+    if(!shelfReady&&$('cloud-login').hidden)$('cloud-retry').hidden=false;
     try{
       if(!shelfReady||performance.getEntriesByType?.('navigation')?.[0]?.type!=='reload')return;
       const [accountId,id]=JSON.parse(sessionStorage.getItem('hill-open')||'[]');
