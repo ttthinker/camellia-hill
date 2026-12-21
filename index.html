@@ -3296,7 +3296,8 @@ function inferredLevel(name){
   if(/^(?:第\s*[零〇一二三四五六七八九十百千兩两壹贰叁0-9]+\s*(?:章|篇|部|卷|回|編|编)|[一二三四五六七八九十百]+、|(?:chapter|book|part)\s+(?:\d+|[IVXLCDM]+|one|two|three|four|five|six|seven|eight|nine|ten)\b)/i.test(name))return 1;
   return /^(?:總序|总序|序|序言|前言|導言|导言|緒論|绪论|引言|結語|结语|結論|结论|後記|后记|附錄|附录|跋|preface|foreword|introduction|prologue|epilogue|afterword|conclusion|appendix)$/i.test(name)?1:0;
 }
-function collectOutline(text,marks,style,poems,breaks=[]){
+const aiPartTitle=/^(?:[上中下]\s*|第\s*[零〇一二三四五六七八九十百千兩两0-9]+\s*)[篇部卷編编](?=$|[\s：:、.．—－-])/;
+function collectOutline(text,marks,style,poems,breaks=[],ai=false){
   const entries=[],verse=isVerse(style);
   let inContents=false;
   eachLine(text,0,text.length,(tag,name,pos,continued,row)=>{
@@ -3309,18 +3310,19 @@ function collectOutline(text,marks,style,poems,breaks=[]){
     if(inContents&&label.length>96)inContents=false;
     const explicit=!mark&&tag==='h2'&&inferredLevel(label)===2?2:navLevel(mark,tag,verse&&poems?.titles?.has(row),text,row);
     const nested=!mark&&tag==='h2'&&label.match(/^([0-9]{1,5}(?:[.．][0-9]{1,5}){2,})(?=\s|$)/);
-    const level=nested?nested[1].split(/[.．]/).length:explicit||(!mark&&!verse?inferredLevel(label):0);
+    const part=ai&&!verse&&aiPartTitle.test(label);
+    const level=nested?nested[1].split(/[.．]/).length:explicit||(!mark&&!verse?(part?1:inferredLevel(label)):0);
     if(!level){
       if(label.length>14||/[。！？.!?]$/.test(label))inContents=false;
       return;
     }
-    entries.push({row,level,name:navName(name,mark),original:label,explicit,listed:inContents&&!mark});
+    entries.push({row,level,name:navName(name,mark),original:label,explicit,part,listed:inContents&&!mark});
   },breaks);
   // Omit only earlier matches from an explicit printed contents block.
   const last=new Map(entries.map(e=>[e.original,e.row]));
   const structured=entries.filter(e=>e.explicit===1).length>=2;
   return entries.filter(e=>(!e.listed||last.get(e.original)===e.row)&&
-    (!structured||e.explicit||e.level===2||/^(?:第|[一二三四五六七八九十百]+、|chapter\b|part\b|book\b)/i.test(e.original)));
+    (!structured||e.explicit||e.part||(ai&&aiBackMatter.test(e.original))||e.level===2||/^(?:第|[一二三四五六七八九十百]+、|chapter\b|part\b|book\b)/i.test(e.original)));
 }
 let readerOutline=[],readerMarks={};
 function linkedSections(text,marks,entries){
@@ -3406,7 +3408,7 @@ function openIndex(edit,ai=false,reference=false){
   if(edit&&composing)return;
   if(edit&&!reference)syncSheet();
   const style=edit?readStyle():look;
-  const options=reference?aiEntries:edit?collectOutline(draftText,draftNav,style,verseMap,manualCuts):readerOutline;
+  const options=reference?aiEntries:edit?collectOutline(draftText,draftNav,style,verseMap,manualCuts,ai):readerOutline;
   const points=edit?cuts:readerCuts;
   const at=edit?cuts[sheet]+(manuscript.selectionStart||0):readerCuts[readerIndex];
   const list=$('toc');
@@ -4746,12 +4748,16 @@ const aiPanel=$('ai-panel');
 let aiSource=null,aiEpoch=0;
 let aiEntries=[],aiRanges=new Map();
 $('ai-model').onclick=()=>{if(aiSource)openIndex(true,true,true)};
-// Entries are in manuscript order. Equal levels close the preceding section.
+// Flat outlines often put parts and their chapters at the same level.
+const aiBackMatter=/^(?:附錄|附录|後記|后记|跋|參考文獻|参考文献|索引|致謝|致谢|結語|结语|結論|结论)(?=$|[\s：:、一二三四五六七八九十0-9])/;
 function outlineStops(entries,length){
   const stops=new Map(),stack=[];
   for(const entry of entries){
-    while(stack.length&&stack.at(-1).level>=entry.level)
+    while(stack.length&&stack.at(-1).level>=entry.level){
+      const parent=stack.at(-1);
+      if(parent.part&&parent.level===entry.level&&!entry.part&&!aiBackMatter.test(entry.original))break;
       stops.set(stack.pop().row,entry.row);
+    }
     stack.push(entry);
   }
   for(const entry of stack)stops.set(entry.row,length);
@@ -4779,7 +4785,7 @@ function chapterAudit(entries,start,end,length,notes,span){
 function verifyChapter(source,sections){
   if(!source.章節核對)return;
   const raw=(currentBook.edited??currentBook.content).replace(/\r\n?/g,'\n');
-  const entries=collectOutline(draftText,draftNav,readStyle(),verseMap,manualCuts);
+  const entries=collectOutline(draftText,draftNav,readStyle(),verseMap,manualCuts,true);
   const audit=chapterAudit(entries,source.起點,source.終點,raw.length,currentBook.notes||[],chapterSnapshot.span);
   const proof=sections?.[0];
   if(raw!==chapterSnapshot.raw||draftKey()!==beforeDraft||
@@ -4846,7 +4852,7 @@ async function showAiSource(entry,entries,whole=false,span=null){
   const style=readStyle(),text=draftText.slice(start,end);
   const raw=(currentBook.edited??currentBook.content).replace(/\r\n?/g,'\n');
   if(raw.length!==draftText.length||!text.trim()){$('font-note').textContent='無法核對範圍，請先儲存本書。';return}
-  const scope=span?(span.first==null||span.last==null?'自訂位置':'連續章節'):whole?'全書':entry?(entry.level===1?'全章（含小節）':'小節'):selected?'選取文字':'當前頁';
+  const scope=span?(span.first==null||span.last==null?'自訂位置':'連續章節'):whole?'全書':entry?.part?'全篇（含章節）':entry?(entry.level===1?'全章（含小節）':'小節'):selected?'選取文字':'當前頁';
   const parent=entry?.level>1?entries.filter(e=>e.level===1&&e.row<start).at(-1):null;
   const pageSpan=[locate(cuts,start)+1,locate(cuts,end-1)+1];
   const chapter=span?[span.first,span.last].map((row,i)=>entries.find(e=>e.row===row)?.name??(i?end:start)).join(" 至 "):[parent?.name,entry?.name].filter(Boolean).join(' › ');
