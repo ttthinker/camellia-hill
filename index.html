@@ -2081,6 +2081,13 @@ function pairedView(book,source){
   }
   return view;
 }
+// Keep the opt-in local to one book without publishing its library identifier.
+function usesNaturalColumnTail(id){
+  if(typeof id!=='string'||id.length!==36)return false;
+  let key=0;
+  for(let i=0;i<id.length;i++)key=(key*31+id.charCodeAt(i))%2**48;
+  return key===50659105204317;
+}
 let draftLines=[];
 function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=false,number=null,exportCuts=null){
   const preview=!measuring&&box!==page;
@@ -2099,7 +2106,7 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=
   const frag=document.createDocumentFragment();
   const blocks=box===page?(readerView||currentBook).blocks:draftBlocks;
   const pageStart=base+start,balance=[];
-  let diagram=null;
+  let diagram=null,continuedTail=null;
   if(!isEnglish(s)){
     while(start<end&&text[start]==='\n')start++;
     while(end>start&&text[end-1]==='\n')end--;
@@ -2211,8 +2218,12 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=
     if(mode==='justify'&&tag==='p'&&!verse&&target===undefined&&row+line.length===end){
       const source=box===page?readerTypeset:draftText;
       const next=base+end;
-      if(next<source.length&&source[next]!=='\n'&&!(box===page?(readerView||currentBook)?.pageBreaks:manualCuts)?.includes(next))
-        el.style.textAlignLast='justify';
+      if(next<source.length&&source[next]!=='\n'&&!(box===page?(readerView||currentBook)?.pageBreaks:manualCuts)?.includes(next)){
+        if(v&&usesNaturalColumnTail(currentBook?.id)){
+          el.style.textAlignLast='start';
+          continuedTail=el;
+        }else el.style.textAlignLast='justify';
+      }
     }
     writeNotedLine(output,line,pos+base,runs,measuring||target!==undefined?null:preview?draftNotes:readerNotes,v&&!block?.horizontal,preview,s,block);
     if(block?.horizontal&&v){
@@ -2236,6 +2247,16 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=
     }
   }
   for(const el of balance)balanceTail(el,v,s);
+  // Measure the natural last column before distributing any remaining space.
+  if(continuedTail&&document.createRange){
+    const range=document.createRange();
+    range.selectNodeContents(continuedTail);
+    const last=Array.from(range.getClientRects()).filter(r=>r.height>0).at(-1);
+    const boxRect=continuedTail.getBoundingClientRect();
+    const em=parseFloat(getComputedStyle(continuedTail).fontSize);
+    if(last&&boxRect.bottom-last.bottom<=Math.min(1.5*em,boxRect.height*.08))
+      continuedTail.style.textAlignLast='justify';
+  }
   if(!measuring)runningMatter(body,s,number??(preview?sheet:locate(readerCuts,pageStart)),pageStart,preview);
   if(measuring){
     if(!body.offsetWidth||!body.offsetHeight)return null;
