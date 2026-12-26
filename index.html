@@ -2247,14 +2247,28 @@ function paint(box,body,s,text,start,end,runs,align={},base=0,first=0,measuring=
     }
   }
   for(const el of balance)balanceTail(el,v,s);
-  // Measure the natural last column before distributing any remaining space.
+  // Reflow the whole fragment before justifying its last column. Keep the same
+  // column count so the reader, preview and manual joins retain their boundaries.
   if(continuedTail&&document.createRange){
     const range=document.createRange();
     range.selectNodeContents(continuedTail);
-    const last=Array.from(range.getClientRects()).filter(r=>r.height>0).at(-1);
     const boxRect=continuedTail.getBoundingClientRect();
-    const em=parseFloat(getComputedStyle(continuedTail).fontSize);
-    if(last&&boxRect.bottom-last.bottom<=Math.min(1.5*em,boxRect.height*.08))
+    const css=getComputedStyle(continuedTail),em=parseFloat(css.fontSize);
+    const spacing=parseFloat(css.letterSpacing)||0;
+    const remaining=()=>{
+      const last=Array.from(range.getClientRects()).filter(r=>r.height>0).at(-1);
+      return last?boxRect.bottom-last.bottom:Infinity;
+    };
+    let gap=remaining();
+    if(gap>1.5*em&&boxRect.width>2*em){
+      const original=continuedTail.style.letterSpacing;
+      continuedTail.style.letterSpacing=(spacing+.01*em)+'px';
+      const nextGap=remaining();
+      if(continuedTail.getBoundingClientRect().width===boxRect.width&&nextGap>=0&&nextGap<gap)
+        gap=nextGap;
+      else continuedTail.style.letterSpacing=original;
+    }
+    if(gap<=Math.min(3*em,boxRect.height*.12))
       continuedTail.style.textAlignLast='justify';
   }
   if(!measuring)runningMatter(body,s,number??(preview?sheet:locate(readerCuts,pageStart)),pageStart,preview);
